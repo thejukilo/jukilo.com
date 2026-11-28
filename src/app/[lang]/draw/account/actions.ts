@@ -92,7 +92,28 @@ export async function findDraw(_prev: FindState, form: FormData): Promise<FindSt
 export async function deleteDraw(drawId: string) {
   const user = await currentUser();
   if (!user) return;
-  const { error } = await db().from("draws").delete().eq("id", drawId).eq("owner_id", user.id);
+  const { data: gone, error } = await db()
+    .from("draws")
+    .delete()
+    .eq("id", drawId)
+    .eq("owner_id", user.id)
+    .select("id");
   if (error) console.error("deleteDraw failed", error);
+  // Free the space of its wish photos too (stored as wish-photos/<draw>/<person>/<file>).
+  if (gone?.length) await removeDrawPhotos(drawId);
   for (const lang of LANGS) revalidatePath(`/${lang}/draw/mine`);
+}
+
+async function removeDrawPhotos(drawId: string) {
+  const bucket = db().storage.from("wish-photos");
+  const { data: people } = await bucket.list(drawId, { limit: 1000 });
+  const paths: string[] = [];
+  for (const person of people ?? []) {
+    const { data: files } = await bucket.list(`${drawId}/${person.name}`, { limit: 1000 });
+    for (const f of files ?? []) paths.push(`${drawId}/${person.name}/${f.name}`);
+  }
+  if (paths.length) {
+    const { error } = await bucket.remove(paths);
+    if (error) console.error("removeDrawPhotos failed", error);
+  }
 }

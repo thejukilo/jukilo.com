@@ -261,6 +261,8 @@ const en = {
     fetching: "saving…",
     add: "add to my list",
     remove: (text: string) => `remove ${text}`,
+    zoom: (text: string) => `show the photo of ${text} bigger`,
+    close: "close",
     shopProduct: (shop: string) => `${shop} product`,
   },
   auth: {
@@ -572,6 +574,8 @@ const nl: Dict = {
     fetching: "even bewaren…",
     add: "zet op mijn lijstje",
     remove: (text) => `${text} verwijderen`,
+    zoom: (text) => `foto van ${text} groter tonen`,
+    close: "sluiten",
     shopProduct: (shop) => `${shop}-product`,
   },
   auth: {
