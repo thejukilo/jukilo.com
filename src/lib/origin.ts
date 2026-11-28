@@ -1,18 +1,16 @@
 import "server-only";
 import { headers } from "next/headers";
 
+/** Where the name draw lives publicly. PUBLIC_SITE_URL overrides it. */
+export const DRAW_ORIGIN = (process.env.PUBLIC_SITE_URL ?? "https://draw.jukilo.com").replace(/\/$/, "");
+
 /**
- * The public address for links we hand out (reveal links, email links).
- * Vercel's per-deployment *.vercel.app addresses sit behind a Vercel login,
- * so those are swapped for the production address. Custom domains such as
- * draw.jukilo.com are kept as they are. PUBLIC_SITE_URL overrides everything.
+ * The public address for links we hand out (reveal links, email links):
+ * always draw.jukilo.com, except when running locally.
  */
 export async function publicOrigin(): Promise<string> {
-  const fixed = process.env.PUBLIC_SITE_URL;
-  if (fixed) return fixed.replace(/\/$/, "");
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const production = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (production && host.endsWith(".vercel.app") && host !== production) return `https://${production}`;
-  return `${h.get("x-forwarded-proto") ?? "https"}://${host}`;
+  if (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return `http://${host}`;
+  return DRAW_ORIGIN;
 }

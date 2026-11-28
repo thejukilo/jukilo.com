@@ -158,6 +158,8 @@ const en = {
     confirmRedraw: "re-draw all names? everyone gets a new person.",
     redrawn: "re-drawn ✓",
     redraw: "re-draw names",
+    signInHint: "lost links happen. sign in and this draw is saved under my draws.",
+    signInLink: "sign in",
   },
   edit: {
     title: "edit draw",
@@ -377,6 +379,8 @@ const nl: Dict = {
     confirmRedraw: "alle namen opnieuw trekken? iedereen krijgt een nieuwe persoon.",
     redrawn: "opnieuw getrokken ✓",
     redraw: "trek opnieuw",
+    signInHint: "link kwijt? dat gebeurt. meld je aan en deze trekking staat bij mijn lootjes.",
+    signInLink: "aanmelden",
   },
   edit: {
     title: "trekking aanpassen",

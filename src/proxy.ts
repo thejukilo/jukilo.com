@@ -20,16 +20,10 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const host = request.headers.get("host")?.split(":")[0];
 
-  // Per-deployment *.vercel.app addresses ask visitors to log in to Vercel.
-  // Send anyone who lands on one to the public production address instead.
-  const production = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (
-    process.env.VERCEL_ENV === "production" &&
-    production &&
-    host?.endsWith(".vercel.app") &&
-    host !== production
-  ) {
-    return NextResponse.redirect(new URL(`${pathname}${search}`, `https://${production}`), 308);
+  // The name draw lives on draw.jukilo.com. Send *.vercel.app visitors of the
+  // draw there (per-deployment addresses also ask for a Vercel login).
+  if (process.env.VERCEL_ENV === "production" && host?.endsWith(".vercel.app") && pathname.startsWith("/draw")) {
+    return NextResponse.redirect(new URL(`${pathname}${search}`, `https://${DRAW_HOST}`), 308);
   }
 
   const prefixed = pathname.match(/^\/(en|nl)(\/.*)?$/);

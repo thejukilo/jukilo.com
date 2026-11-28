@@ -32,6 +32,21 @@ export type ManagedParticipant = {
 
 const DRAW_COLUMNS = "id, title, budget, event_date, message, drawn_at";
 
+/**
+ * Puts a draw without an owner into this organiser's "my draws". Having the
+ * organiser link is the proof: it's how draws made before sign-in existed, or
+ * while signed out, get recovered.
+ */
+export async function claimDraw(adminToken: string, userId: string) {
+  if (!isTokenShape(adminToken)) return;
+  const { error } = await db()
+    .from("draws")
+    .update({ owner_id: userId })
+    .eq("admin_token", adminToken)
+    .is("owner_id", null);
+  if (error) console.error("claimDraw failed", error);
+}
+
 export async function getDrawForAdmin(adminToken: string) {
   if (!isTokenShape(adminToken)) return null;
   const { data: draw, error } = await db()
