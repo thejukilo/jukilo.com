@@ -38,6 +38,7 @@ async function create(form: FormData): Promise<CreateState> {
   if (typeof parsed === "string") return { error: parsed };
 
   const adminToken = newToken();
+  const user = await currentUser();
   const { data: draw, error } = await db()
     .from("draws")
     .insert({
@@ -46,7 +47,8 @@ async function create(form: FormData): Promise<CreateState> {
       event_date: eventDate,
       message,
       admin_token: adminToken,
-      owner_id: (await currentUser())?.id ?? null,
+      // Only set when signed in, so drawing works before the accounts migration runs.
+      ...(user ? { owner_id: user.id } : {}),
     })
     .select("id")
     .single<{ id: string }>();

@@ -122,6 +122,8 @@ export async function wishesOf(participantId: string): Promise<Wish[]> {
     .eq("participant_id", participantId)
     .order("created_at")
     .returns<Wish[]>();
+  // Missing table (accounts migration not run yet): show no wishes instead of failing.
+  if (error?.code === "PGRST205" || error?.code === "42P01") return [];
   if (error) throw error;
   return data ?? [];
 }
