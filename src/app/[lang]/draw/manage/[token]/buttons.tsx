@@ -3,11 +3,23 @@
 import { useState, useTransition } from "react";
 import { useT } from "../../../lang";
 
-export function CopyButton({ text, name }: { text: string; name: string }) {
+export function CopyButton({
+  text,
+  name,
+  message,
+  label,
+  className,
+}: {
+  text: string;
+  name?: string;
+  message?: string;
+  label?: string;
+  className?: string;
+}) {
   const [copied, setCopied] = useState(false);
   const m = useT().manage;
   const share = async () => {
-    const shareData = { title: m.shareTitle, text: m.shareText(name), url: text };
+    const shareData = { title: m.shareTitle, text: message ?? m.shareText(name ?? ""), url: text };
     if (navigator.share && navigator.canShare?.(shareData)) {
       try {
         await navigator.share(shareData);
@@ -24,9 +36,12 @@ export function CopyButton({ text, name }: { text: string; name: string }) {
     <button
       type="button"
       onClick={share}
-      className="rounded-full bg-ink px-5 py-2.5 text-sm font-bold lowercase text-paper transition-transform hover:-rotate-3 active:scale-95"
+      className={
+        className ??
+        "rounded-full bg-ink px-5 py-2.5 text-sm font-bold lowercase text-paper transition-transform hover:-rotate-3 active:scale-95"
+      }
     >
-      {copied ? m.copied : m.copy}
+      {copied ? m.copied : (label ?? m.copy)}
     </button>
   );
 }
@@ -49,6 +64,24 @@ export function RedrawButton({ action }: { action: () => Promise<void> }) {
       }}
     >
       {pending ? t.form.shuffling : done ? t.manage.redrawn : t.manage.redraw}
+    </button>
+  );
+}
+
+export function UnlockButton({ name, action }: { name: string; action: () => Promise<void> }) {
+  const [pending, start] = useTransition();
+  const m = useT().manage;
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      className="rounded-full border-2 border-current px-4 py-2 text-xs font-bold lowercase"
+      onClick={() => {
+        if (!window.confirm(m.confirmUnlock(name))) return;
+        start(() => action());
+      }}
+    >
+      {pending ? "…" : `🔓 ${m.unlock}`}
     </button>
   );
 }
