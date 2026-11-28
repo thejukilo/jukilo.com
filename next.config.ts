@@ -11,16 +11,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  async rewrites() {
-    // draw.jukilo.com serves the name draw at its root. Links inside the app
-    // keep their /draw/... paths, which work on both hosts.
-    const drawHost = { type: "host" as const, value: "draw.jukilo.com" };
-    return {
-      beforeFiles: [{ source: "/", has: [drawHost], destination: "/draw" }],
-      afterFiles: [],
-      fallback: [],
-    };
-  },
+  // draw.jukilo.com and the language prefix are handled in src/proxy.ts.
 };
 
 export default nextConfig;
