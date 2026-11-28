@@ -100,9 +100,15 @@ export default function DrawHome() {
             ))}
           </ul>
           <h1 className="display mt-8 text-[clamp(4rem,15vw,10rem)]">
-            who&apos;s got
+            {["who's", "got"].map((w, i) => (
+              <span key={w} className="rise mr-[0.2em]" style={{ animationDelay: `${i * 90}ms` }}>
+                {w}
+              </span>
+            ))}
             <br />
-            who?
+            <span className="rise" style={{ animationDelay: "200ms" }}>
+              who?
+            </span>
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-base sm:text-lg">
             draw names in a minute. everyone gets a private link that shows only their person.
