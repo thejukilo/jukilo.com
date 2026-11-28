@@ -8,10 +8,14 @@ import { Reveal } from "./reveal";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Your Secret Santa",
+  title: "your secret santa",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
+
+function formatDate(date: string) {
+  return new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }).toLowerCase();
+}
 
 export default async function RevealPage(props: PageProps<"/draw/r/[token]">) {
   const { token } = await props.params;
@@ -20,37 +24,37 @@ export default async function RevealPage(props: PageProps<"/draw/r/[token]">) {
   const { draw, name, receiver } = data;
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16 text-center">
-      <p className="text-sm font-semibold text-brand">{draw.title}</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">Hi {name}!</h1>
-      {receiver ? (
-        <Reveal receiver={receiver} onReveal={markViewed.bind(null, token)} />
-      ) : (
-        <p className="mt-6 text-muted">The names haven&apos;t been drawn yet. Check back soon.</p>
-      )}
-      {(draw.budget || draw.event_date) && (
-        <dl className="mt-10 flex justify-center gap-8 text-sm">
-          {draw.budget && (
-            <div>
-              <dt className="text-muted">Budget</dt>
-              <dd className="font-medium">{draw.budget}</dd>
-            </div>
-          )}
-          {draw.event_date && (
-            <div>
-              <dt className="text-muted">Date</dt>
-              <dd className="font-medium">
-                {new Date(draw.event_date).toLocaleDateString("en-GB", { dateStyle: "long" })}
-              </dd>
-            </div>
-          )}
-        </dl>
-      )}
-      {draw.message && (
-        <p className="mt-8 whitespace-pre-line rounded-xl border border-border bg-card p-4 text-left">
-          {draw.message}
-        </p>
-      )}
+    <div className="bg-zap">
+      <div className="mx-auto max-w-md px-4 pb-20 pt-12 text-center">
+        <p className="chip bg-paper">{draw.title}</p>
+        <h1 className="display mt-6 text-7xl">hi {name}!</h1>
+        {receiver ? (
+          <Reveal receiver={receiver} onReveal={markViewed.bind(null, token)} />
+        ) : (
+          <p className="mt-8">the names haven&apos;t been drawn yet. check back soon.</p>
+        )}
+        {(draw.budget || draw.event_date) && (
+          <dl className="mt-12 flex justify-center gap-3 text-sm">
+            {draw.budget && (
+              <div className="rounded-2xl bg-paper px-5 py-3">
+                <dt className="text-xs opacity-60">budget</dt>
+                <dd className="font-bold">{draw.budget}</dd>
+              </div>
+            )}
+            {draw.event_date && (
+              <div className="rounded-2xl bg-paper px-5 py-3">
+                <dt className="text-xs opacity-60">swap day</dt>
+                <dd className="font-bold">{formatDate(draw.event_date)}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        {draw.message && (
+          <p className="mt-6 whitespace-pre-line rounded-3xl bg-ink p-5 text-left text-sm text-paper">
+            {draw.message}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

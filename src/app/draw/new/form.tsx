@@ -3,89 +3,95 @@
 import { useActionState } from "react";
 import { createDraw, type CreateState } from "../actions";
 
+function Hint({ children }: { children: React.ReactNode }) {
+  return <span className="mt-1 block text-sm text-ink/60">{children}</span>;
+}
+
 export function CreateDrawForm() {
   const [state, action, pending] = useActionState<CreateState, FormData>(createDraw, {});
-
   const v = state.values ?? {};
 
   return (
-    <form action={action} className="mt-8 space-y-6">
+    <form action={action} className="mt-10 space-y-9">
       <label className="block">
-        <span className="font-medium">Name of the draw</span>
+        <span className="draw-label">what&apos;s it called?</span>
         <input
           name="title"
           defaultValue={v.title}
           required
           maxLength={120}
-          placeholder="Christmas 2026"
-          className="field mt-1"
+          placeholder="christmas at the lake"
+          className="draw-field mt-3"
         />
       </label>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="font-medium">Budget</span>
-          <span className="text-muted"> (optional)</span>
-          <input name="budget"
-          defaultValue={v.budget} maxLength={60} placeholder="CHF 30" className="field mt-1" />
-        </label>
-        <label className="block">
-          <span className="font-medium">Date</span>
-          <span className="text-muted"> (optional)</span>
-          <input name="event_date"
-          defaultValue={v.event_date} type="date" className="field mt-1" />
-        </label>
-      </div>
-
       <label className="block">
-        <span className="font-medium">Participants</span>
-        <span className="mt-0.5 block text-sm text-muted">One name per line.</span>
+        <span className="draw-label">who&apos;s in?</span>
+        <Hint>one name per line. at least three.</Hint>
         <textarea
           name="names"
           defaultValue={v.names}
           required
-          rows={8}
-          placeholder={"Anna\nBen\nCarla\nDavid"}
-          className="field mt-2 font-mono text-sm"
+          rows={7}
+          placeholder={"one name per line"}
+          className="draw-field mt-3"
         />
       </label>
 
       <label className="block">
-        <span className="font-medium">Who shouldn&apos;t draw each other?</span>
-        <span className="text-muted"> (optional)</span>
-        <span className="mt-0.5 block text-sm text-muted">
-          One pair per line, like <code>Anna &amp; Ben</code>. Works both ways.
-        </span>
+        <span className="draw-label">who shouldn&apos;t match?</span>
+        <Hint>
+          optional. two names per line with an &amp; between them. works both ways.
+        </Hint>
         <textarea
           name="exclusions"
           defaultValue={v.exclusions}
           rows={3}
-          placeholder="Anna & Ben"
-          className="field mt-2 font-mono text-sm"
+          placeholder="name & name"
+          className="draw-field mt-3"
         />
       </label>
 
+      <div className="grid gap-6 sm:grid-cols-2">
+        <label className="block">
+          <span className="draw-label">budget</span>
+          <Hint>optional</Hint>
+          <input
+            name="budget"
+            defaultValue={v.budget}
+            maxLength={60}
+            placeholder="chf 30"
+            className="draw-field mt-3"
+          />
+        </label>
+        <label className="block">
+          <span className="draw-label">swap day</span>
+          <Hint>optional</Hint>
+          <input name="event_date" defaultValue={v.event_date} type="date" className="draw-field mt-3" />
+        </label>
+      </div>
+
       <label className="block">
-        <span className="font-medium">Message for everyone</span>
-        <span className="text-muted"> (optional)</span>
+        <span className="draw-label">a note for everyone</span>
+        <Hint>optional. shows on every link.</Hint>
         <textarea
           name="message"
           defaultValue={v.message}
           rows={2}
           maxLength={1000}
-          placeholder="Gifts under the tree by 24 December!"
-          className="field mt-1"
+          placeholder="wrapped gifts under the tree by 6pm"
+          className="draw-field mt-3"
         />
       </label>
 
       {state.error && (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-red-800">
+        <p role="alert" className="rounded-2xl border-2 border-ink bg-tomato p-4 font-bold text-paper">
           {state.error}
         </p>
       )}
 
-      <button type="submit" disabled={pending} className="btn w-full sm:w-auto">
-        {pending ? "Drawing…" : "Draw names"}
+      <button type="submit" disabled={pending} className="pill w-full text-xl sm:w-auto">
+        {pending ? "shuffling…" : "draw the names"}
       </button>
     </form>
   );

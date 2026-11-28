@@ -12,7 +12,7 @@ export function parseNames(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Each line names two people who must not draw each other, e.g. "Anna & Ben". */
+/** Each line names two people who must not draw each other, e.g. "Sam & Alex". */
 export function parsePairs(text: string): string[][] {
   return text
     .split(/\r?\n/)
@@ -41,7 +41,7 @@ export function validateDraw(namesText: string, pairsText: string): ParsedDraw |
   const pairs: [string, string][] = [];
   for (const group of parsePairs(pairsText)) {
     if (group.length !== 2) {
-      return `Write each exclusion as two names, like "Anna & Ben". Check: "${group.join(" & ")}".`;
+      return `Write each pair as two names with an & between them. Check: "${group.join(" & ")}".`;
     }
     const [a, b] = group.map((n) => byLower.get(n.toLocaleLowerCase()));
     const missing = !a ? group[0] : !b ? group[1] : null;
