@@ -100,13 +100,17 @@ body {
 }
 
 @keyframes marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
   to {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
 .marquee {
-  animation: marquee 28s linear infinite;
+  animation: marquee 28s linear infinite both;
+  backface-visibility: hidden;
   will-change: transform;
 }
 
@@ -142,8 +146,12 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .marquee, .wobble, .pop-in, .shake-on-hover:hover {
+  .wobble, .pop-in, .shake-on-hover:hover {
     animation: none;
+  }
+  /* the banner is a slow, steady drift: keep it moving, just gentler */
+  .marquee {
+    animation-duration: 70s;
   }
 }
 
