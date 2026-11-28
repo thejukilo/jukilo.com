@@ -27,7 +27,6 @@ export default async function GroupPage(props: PageProps<"/[lang]/draw/g/[token]
         <p className="mx-auto mt-3 max-w-xs text-sm leading-relaxed">{t.group.body}</p>
         <GroupPicker
           people={data.people}
-          onThisPhone={data.onThisPhone}
           pick={pickName.bind(null, token)}
         />
       </div>

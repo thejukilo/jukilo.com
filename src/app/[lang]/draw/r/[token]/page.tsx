@@ -6,6 +6,8 @@ import { metaDict, pageDict } from "@/lib/lang-server";
 import { addWish, markViewed, removeWish } from "../../actions";
 import { MyWishes } from "./wishes";
 import { Reveal } from "./reveal";
+import { OwnLink } from "./own-link";
+import { publicOrigin } from "@/lib/origin";
 
 // Always rendered per request: the page reads private data for this token.
 export const instant = false;
@@ -21,6 +23,7 @@ export default async function RevealPage(props: PageProps<"/[lang]/draw/r/[token
   const data = await getReveal(token);
   if (!data) notFound();
   const { draw, name, receiver, myWishes, receiverWishes } = data;
+  const origin = await publicOrigin();
 
   return (
     <div className="bg-zap">
@@ -32,6 +35,7 @@ export default async function RevealPage(props: PageProps<"/[lang]/draw/r/[token
         ) : (
           <p className="mt-8">{t.reveal.notDrawn}</p>
         )}
+        <OwnLink link={`${origin}/draw/r/${token}`} title={draw.title} />
         {(draw.budget || draw.event_date) && (
           <dl className="mt-12 flex justify-center gap-3 text-sm">
             {draw.budget && (
