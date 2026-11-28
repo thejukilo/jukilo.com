@@ -1,12 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { isLang, LANG_COOKIE, langFromHeader, type Lang } from "@/lib/i18n";
+import { isLang, LANG_COOKIE, langFromCountry, langFromHeader, type Lang } from "@/lib/i18n";
 
 const DRAW_HOST = "draw.jukilo.com";
 
 function pickLang(request: NextRequest): Lang {
   const saved = request.cookies.get(LANG_COOKIE)?.value;
   if (isLang(saved)) return saved;
+  // Order: own choice, then country (Belgium/Netherlands → nl), then the phone's language, then English.
+  const byCountry = langFromCountry(request.headers.get("x-vercel-ip-country"));
+  if (byCountry) return byCountry;
   return langFromHeader(request.headers.get("accept-language")) ?? "en";
 }
 
