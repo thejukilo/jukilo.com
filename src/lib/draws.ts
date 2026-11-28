@@ -187,18 +187,31 @@ export async function wishesOf(participantId: string): Promise<Wish[]> {
 }
 
 export async function getDrawsForOwner(ownerId: string) {
-  // Count people by fetching their ids: Supabase turns off aggregates such as
-  // participants(count) by default, and asking for one fails the whole query.
+  // Two plain queries, no embedding: draws and participants are linked by
+  // several tables (participants, exclusions, assignments, wishes), which can
+  // make an embedded participants(...) select ambiguous and fail.
   const { data, error } = await db()
     .from("draws")
-    .select("id, title, event_date, admin_token, created_at, participants(id)")
+    .select("id, title, admin_token, created_at")
     .eq("owner_id", ownerId)
     .order("created_at", { ascending: false })
-    .returns<
-      { id: string; title: string; event_date: string | null; admin_token: string; participants: { id: string }[] }[]
-    >();
+    .returns<{ id: string; title: string; admin_token: string; created_at: string }[]>();
   if (error) throw error;
-  return (data ?? []).map((d) => ({ ...d, peopleCount: d.participants.length }));
+  const draws = data ?? [];
+  const counts = new Map<string, number>();
+  if (draws.length) {
+    const { data: people, error: pErr } = await db()
+      .from("participants")
+      .select("draw_id")
+      .in(
+        "draw_id",
+        draws.map((d) => d.id),
+      )
+      .returns<{ draw_id: string }[]>();
+    if (pErr) console.error("getDrawsForOwner: counting people failed", pErr);
+    for (const p of people ?? []) counts.set(p.draw_id, (counts.get(p.draw_id) ?? 0) + 1);
+  }
+  return draws.map((d) => ({ ...d, peopleCount: counts.get(d.id) ?? null }));
 }
 
 /** Exclusions as unique two-way pairs of names, for the edit form. */

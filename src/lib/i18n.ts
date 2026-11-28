@@ -279,6 +279,7 @@ const en = {
     emptyBody: "your draws show up here once you start one.",
     startNew: "start a new draw",
     signOut: "sign out",
+    loadFailed: "your draws didn't load just now. reload the page in a moment. your draws are safe.",
   },
   errors: {
     notConnected: "The name draw isn't connected to its database yet.",
@@ -560,6 +561,7 @@ const nl: Dict = {
     emptyBody: "je trekkingen verschijnen hier zodra je er een start.",
     startNew: "nieuwe trekking starten",
     signOut: "afmelden",
+    loadFailed: "je trekkingen laden even niet. herlaad de pagina zo meteen. je trekkingen zijn veilig.",
   },
   errors: {
     notConnected: "De lootjes zijn nog niet verbonden met de databank.",
