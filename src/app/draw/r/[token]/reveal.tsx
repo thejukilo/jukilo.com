@@ -39,8 +39,9 @@ export function Reveal({
   return (
     <div className="relative mt-10">
       <Confetti />
-      <Snowflake color="#ff2fa8" className="pop-in absolute -left-2 -top-6 w-14" />
-      <Snowflake color="#39c6ff" className="pop-in absolute -right-2 bottom-0 w-12 [animation-delay:120ms]" />
+      <div className="relative">
+      <Snowflake color="#ff2fa8" className="pop-in absolute -left-3 -top-7 z-10 w-12" />
+      <Snowflake color="#39c6ff" className="pop-in absolute -bottom-6 -right-3 z-10 w-11 [animation-delay:120ms]" />
       <div className="pop-in rounded-[2.5rem] border-[3px] border-ink bg-paper px-6 py-10">
         <p className="text-sm">you&apos;re buying a gift for</p>
         <p
@@ -51,7 +52,8 @@ export function Reveal({
         </p>
         <p className="mt-6 text-xs">keep it quiet. this link works as often as you need it.</p>
       </div>
-      <div className="mt-8 text-left">
+      </div>
+      <div className="mt-12 text-left">
         <h2 className="display text-center text-3xl">{receiver}&apos;s wish list</h2>
         {wishes.length ? (
           <ul className="mt-4 space-y-3">
