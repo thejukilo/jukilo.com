@@ -13,7 +13,6 @@ import { validateDraw } from "@/lib/parse";
 import { isTokenShape, newToken } from "@/lib/tokens";
 import { LANGS } from "@/lib/i18n";
 import { requestDict } from "@/lib/lang-server";
-import { rememberOnThisPhone } from "@/lib/group";
 
 /** Pages live under /[lang]/…, so refresh both languages. */
 function revalidate(path: string) {
@@ -140,10 +139,9 @@ export async function markViewed(revealToken: string) {
     .maybeSingle<{ id: string; draw_id: string }>();
   if (!me) return;
   await db().from("participants").update({ viewed_at: now }).eq("id", me.id).is("viewed_at", null);
-  // Someone who opened their own personal link owns that name in the group
-  // link too, and this phone remembers it. Fails quietly before the migration.
+  // Someone who opened their own personal link has drawn: their name is
+  // crossed out on the group link too.
   await db().from("participants").update({ claimed_at: now }).eq("id", me.id).is("claimed_at", null);
-  await rememberOnThisPhone(me.draw_id, revealToken);
 }
 
 /**

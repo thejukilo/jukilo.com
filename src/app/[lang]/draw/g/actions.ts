@@ -2,7 +2,6 @@
 
 import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
-import { rememberOnThisPhone } from "@/lib/group";
 import { isTokenShape } from "@/lib/tokens";
 import { requestDict } from "@/lib/lang-server";
 
@@ -46,6 +45,5 @@ export async function pickName(groupToken: string, participantId: string): Promi
   }
   if (!won?.length) return { error: t.errors.nameTaken };
 
-  await rememberOnThisPhone(me.draw_id, me.reveal_token);
   redirect(`/draw/r/${me.reveal_token}`);
 }

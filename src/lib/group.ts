@@ -1,5 +1,4 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { db } from "./supabase";
 import { isTokenShape, newToken } from "./tokens";
 
@@ -32,46 +31,19 @@ export async function getGroup(groupToken: string) {
   if (error || !draw) return null;
   const { data: people, error: pErr } = await db()
     .from("participants")
-    .select("id, name, reveal_token, claimed_at")
+    .select("id, name, claimed_at")
     .eq("draw_id", draw.id)
     .order("name")
     .returns<
-      { id: string; name: string; reveal_token: string; claimed_at: string | null }[]
+      { id: string; name: string; claimed_at: string | null }[]
     >();
   if (pErr) throw pErr;
-  const mine = new Set(await myTokens(draw.id));
-  const list = people ?? [];
   return {
     draw,
-    people: list.map<GroupPerson>((p) => ({
-      id: p.id,
-      name: p.name,
-      claimed: !!p.claimed_at,
-    })),
-    // Names this phone already picked, with their personal links.
-    onThisPhone: list.filter((p) => mine.has(p.reveal_token)).map((p) => ({ name: p.name, token: p.reveal_token })),
+    people: (people ?? []).map<GroupPerson>((p) => ({ id: p.id, name: p.name, claimed: !!p.claimed_at })),
   };
 }
 
-const cookieName = (drawId: string) => `jk_me_${drawId.replace(/-/g, "")}`;
-
-/** Personal link tokens this phone holds for a draw (a shared family phone can hold several). */
-export async function myTokens(drawId: string): Promise<string[]> {
-  const raw = (await cookies()).get(cookieName(drawId))?.value ?? "";
-  return raw.split(".").filter(isTokenShape);
-}
-
-/** Remembers on this phone that it picked this name. Only callable from a server action. */
-export async function rememberOnThisPhone(drawId: string, revealToken: string) {
-  const tokens = [revealToken, ...(await myTokens(drawId)).filter((t) => t !== revealToken)].slice(0, 8);
-  (await cookies()).set(cookieName(drawId), tokens.join("."), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 400,
-  });
-}
 
 /** Ids of people who picked their name. Empty if the migration isn't run yet. */
 export async function claimedIds(drawId: string): Promise<Set<string>> {

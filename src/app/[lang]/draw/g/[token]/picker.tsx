@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useState } from "react";
 import type { GroupPerson } from "@/lib/group";
 import type { PickState } from "../actions";
@@ -12,11 +11,9 @@ const colors = ["bg-bubblegum", "bg-lime", "bg-pool", "bg-paper", "bg-grape text
 
 export function GroupPicker({
   people,
-  onThisPhone,
   pick,
 }: {
   people: GroupPerson[];
-  onThisPhone: { name: string; token: string }[];
   pick: Pick;
 }) {
   const g = useT().group;
@@ -32,19 +29,6 @@ export function GroupPicker({
 
   return (
     <>
-      {onThisPhone.length > 0 && (
-        <div className="mt-8 rounded-[2rem] bg-ink p-5 text-paper">
-          <p className="text-xs font-bold uppercase tracking-wide text-zap">{g.onThisPhone}</p>
-          <div className="mt-3 flex flex-col gap-2">
-            {onThisPhone.map((p) => (
-              <Link key={p.token} href={`/draw/r/${p.token}`} className="pill w-full bg-zap py-3.5 text-base text-ink">
-                {g.openMine(p.name)} →
-              </Link>
-            ))}
-          </div>
-          <p className="mt-3 text-xs text-paper/80">{g.someoneElse}</p>
-        </div>
-      )}
       <ul className="mt-8 grid grid-cols-2 gap-3">
         {people.map((p, i) => (
           <li key={p.id}>
@@ -52,11 +36,13 @@ export function GroupPicker({
               type="button"
               onClick={() => setChosen(p)}
               className={`flex min-h-20 w-full flex-col items-center justify-center rounded-3xl border-2 border-ink px-3 py-3 transition-transform active:scale-95 ${
-                p.claimed ? "bg-white/60 text-ink/50" : `${colors[i % colors.length]} hover:-rotate-2`
+                p.claimed ? "border-ink/30 bg-white/50 text-ink/45" : `${colors[i % colors.length]} hover:-rotate-2`
               }`}
             >
-              <span className="display break-words text-2xl leading-tight">{p.name}</span>
-              {p.claimed && <span className="mt-1 text-xs font-bold">🔒 {g.taken}</span>}
+              <span className={`display break-words text-2xl leading-tight ${p.claimed ? "line-through decoration-4" : ""}`}>
+                {p.name}
+              </span>
+              {p.claimed && <span className="mt-1 text-xs font-bold">✓ {g.taken}</span>}
             </button>
           </li>
         ))}
