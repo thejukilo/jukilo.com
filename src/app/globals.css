@@ -181,3 +181,31 @@ body {
   .confetti { display: none; }
   .rise { animation: none; }
 }
+
+/* ---------- name draw: phone fixes ---------- */
+
+/* Paint behind the draw pages in the draw colours, also in dark mode and on overscroll. */
+html:has(.draw-shell),
+html:has(.draw-shell) body {
+  background: var(--color-paper);
+  color-scheme: light;
+}
+
+/* Nothing may push the page sideways on a phone. */
+.draw-shell {
+  overflow-x: clip;
+  max-width: 100vw;
+}
+
+/* iOS Safari gives date inputs a fixed intrinsic width that ignores width: 100%. */
+.draw-shell input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  min-height: 3.25rem;
+  display: block;
+}
+
+.draw-shell input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
