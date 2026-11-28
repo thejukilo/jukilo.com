@@ -10,18 +10,55 @@ function Hint({ children }: { children: React.ReactNode }) {
   return <span className="mt-1 block text-sm text-ink/60">{children}</span>;
 }
 
-export function CreateDrawForm() {
-  return <DrawForm action={createDraw} submitLabel={useT().form.create} />;
+/** signedInAs: the organiser's email when signed in, null when not, false when accounts are off. */
+export function CreateDrawForm({ signedInAs }: { signedInAs: string | null | false }) {
+  const t = useT();
+  return (
+    <DrawForm
+      action={createDraw}
+      submitLabel={t.form.create}
+      extra={signedInAs === false ? null : <FindBack signedInAs={signedInAs} />}
+    />
+  );
+}
+
+function FindBack({ signedInAs }: { signedInAs: string | null }) {
+  const f = useT().form;
+  if (signedInAs) {
+    return (
+      <p className="rounded-2xl border-2 border-ink bg-lime p-4 text-sm">
+        {f.savedAs} <b>{signedInAs}</b>
+      </p>
+    );
+  }
+  return (
+    <fieldset className="rounded-[2rem] border-2 border-dashed border-ink p-5 sm:p-6">
+      <legend className="draw-label px-2">{f.findBackTitle}</legend>
+      <p className="text-sm leading-relaxed">{f.findBackBody}</p>
+      <label className="mt-5 block">
+        <span className="draw-label text-lg">{f.email}</span>
+        <input name="email" type="email" autoComplete="email" inputMode="email" className="draw-field mt-2" />
+      </label>
+      <label className="mt-4 block">
+        <span className="draw-label text-lg">{f.password}</span>
+        <span className="mt-1 block text-sm text-ink/60">{f.passwordHint}</span>
+        <input name="password" type="password" autoComplete="new-password" minLength={8} className="draw-field mt-2" />
+      </label>
+      <p className="mt-4 text-sm text-ink/70">{f.findBackSkip}</p>
+    </fieldset>
+  );
 }
 
 export function DrawForm({
   action: serverAction,
   submitLabel,
   initial = {},
+  extra = null,
 }: {
   action: (prev: CreateState, form: FormData) => Promise<CreateState>;
   submitLabel: string;
   initial?: Values;
+  extra?: React.ReactNode;
 }) {
   const [state, action, pending] = useActionState<CreateState, FormData>(serverAction, {});
   const v: Values = state.values ?? initial;
@@ -97,6 +134,8 @@ export function DrawForm({
           className="draw-field mt-3"
         />
       </label>
+
+      {extra}
 
       {state.error && (
         <p role="alert" className="rounded-2xl border-2 border-ink bg-tomato p-4 font-bold text-paper">

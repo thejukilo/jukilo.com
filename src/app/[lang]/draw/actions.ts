@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, isConfigured } from "@/lib/supabase";
 import { runDraw } from "@/lib/draws";
 import { currentUser } from "@/lib/auth";
+import { signInOrCreate } from "@/lib/accounts";
 import { fetchPreview, titleFromUrl } from "@/lib/preview";
 import { bolPreview } from "@/lib/bol";
 import { ImpossibleDrawError } from "@/lib/draw";
@@ -20,7 +21,7 @@ function revalidate(path: string) {
 
 export type CreateState = { error?: string; values?: Record<string, string> };
 
-const FIELDS = ["title", "budget", "event_date", "names", "exclusions", "message"] as const;
+const FIELDS = ["title", "budget", "event_date", "names", "exclusions", "message", "email"] as const;
 
 function field(form: FormData, name: string, max: number): string {
   return String(form.get(name) ?? "").trim().slice(0, max);
@@ -46,8 +47,27 @@ async function create(form: FormData): Promise<CreateState> {
   const parsed = validateDraw(String(form.get("names") ?? ""), String(form.get("exclusions") ?? ""), t.parse);
   if (typeof parsed === "string") return { error: parsed };
 
+  // Optional: email + password, only so the organiser can find the draw back.
+  let ownerId = (await currentUser())?.id ?? null;
+  const email = field(form, "email", 200).toLowerCase();
+  const password = String(form.get("password") ?? "");
+  if (!ownerId && (email || password)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: t.errors.badEmail };
+    const account = await signInOrCreate(email, password);
+    if ("error" in account) {
+      return {
+        error:
+          account.error === "wrongPassword"
+            ? t.errors.emailTaken
+            : account.error === "shortPassword"
+              ? t.errors.shortPassword
+              : t.errors.accountFailed,
+      };
+    }
+    ownerId = account.userId;
+  }
+
   const adminToken = newToken();
-  const user = await currentUser();
   const { data: draw, error } = await db()
     .from("draws")
     .insert({
@@ -57,7 +77,7 @@ async function create(form: FormData): Promise<CreateState> {
       message,
       admin_token: adminToken,
       // Only set when signed in, so drawing works before the accounts migration runs.
-      ...(user ? { owner_id: user.id } : {}),
+      ...(ownerId ? { owner_id: ownerId } : {}),
     })
     .select("id")
     .single<{ id: string }>();
