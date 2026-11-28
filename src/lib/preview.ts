@@ -73,13 +73,15 @@ export async function fetchPreview(rawUrl: string): Promise<LinkPreview> {
 
   try {
     // Follow up to 3 redirects by hand so every hop is checked.
+    // One deadline for all hops, so a slow shop can't hold up saving the wish.
+    const signal = AbortSignal.timeout(6000);
     let res: Response | undefined;
     for (let hop = 0; hop < 4; hop++) {
       const { address } = await lookup(url.hostname);
       if (isPrivate(address)) return {};
       res = await fetch(url, {
         redirect: "manual",
-        signal: AbortSignal.timeout(5000),
+        signal,
         headers: {
           "user-agent": "Mozilla/5.0 (compatible; jukilo-draw/1.0; link preview)",
           "accept-language": "nl-BE,nl;q=0.9,en;q=0.8",
