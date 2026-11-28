@@ -2,7 +2,7 @@
  * All interface text in English and Flemish (Belgian Dutch). Plain module, so
  * server and client components both read from it.
  */
-import { parseMessagesEn, type ParseMessages } from "./parse";
+import { parseMessagesEn, type ParseMessages } from "./parse.ts";
 
 export const LANGS = ["en", "nl"] as const;
 export type Lang = (typeof LANGS)[number];
@@ -23,6 +23,16 @@ export function langFromHeader(header: string | null): Lang | null {
     })
     .sort((a, b) => b.q - a.q);
   return (ranked.find((r) => isLang(r.primary))?.primary as Lang | undefined) ?? null;
+}
+
+/**
+ * Visitors in Belgium or the Netherlands get Flemish. The country comes from
+ * the hosting's IP lookup (Vercel's x-vercel-ip-country header), never from
+ * the browser's location, so phones never ask for permission.
+ */
+export function langFromCountry(country: string | null): Lang | null {
+  const c = country?.trim().toUpperCase();
+  return c === "BE" || c === "NL" ? "nl" : null;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
