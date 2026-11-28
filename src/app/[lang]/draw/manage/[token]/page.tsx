@@ -6,9 +6,10 @@ import { claimDraw, ensureRecoveryCode, getDrawForAdmin } from "@/lib/draws";
 import { authConfigured, currentUser } from "@/lib/auth";
 import { formatShortDate } from "@/lib/i18n";
 import { metaDict, pageDict } from "@/lib/lang-server";
-import { redraw } from "../../actions";
+import { redraw, unlockName } from "../../actions";
+import { claimedIds, ensureGroupToken } from "@/lib/group";
 import { GiftSticker } from "../../stickers";
-import { CopyButton, RedrawButton } from "./buttons";
+import { CopyButton, RedrawButton, UnlockButton } from "./buttons";
 
 // Always rendered per request: the page reads private data for this token.
 export const instant = false;
@@ -30,7 +31,11 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
   const { draw, participants, exclusionCount } = data;
   const user = authConfigured() ? await currentUser() : null;
   if (user) await claimDraw(token, user.id);
-  const code = await ensureRecoveryCode(token);
+  const [code, groupToken, claimed] = await Promise.all([
+    ensureRecoveryCode(token),
+    ensureGroupToken(draw.id),
+    claimedIds(draw.id),
+  ]);
 
   const origin = await publicOrigin();
   const viewed = participants.filter((p) => p.viewed_at).length;
@@ -91,12 +96,27 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
         )}
       </div>
 
+      {groupToken && (
+        <div className="mt-12 rounded-[2rem] border-2 border-ink bg-zap p-6">
+          <h2 className="display text-4xl leading-tight">{m.groupTitle}</h2>
+          <p className="mt-2 text-sm leading-relaxed">{m.groupBody}</p>
+          <p className="mt-4 break-all rounded-2xl bg-paper p-3 font-mono text-xs">{`${origin}/draw/g/${groupToken}`}</p>
+          <CopyButton
+            text={`${origin}/draw/g/${groupToken}`}
+            message={m.groupShareText(draw.title)}
+            label={m.shareGroup}
+            className="pill mt-4 w-full py-3.5 text-base"
+          />
+        </div>
+      )}
+
       <div className="mt-12 flex items-end justify-between gap-4">
-        <h2 className="display text-4xl">{m.links}</h2>
+        <h2 className="display text-4xl">{groupToken ? m.ownLinks : m.links}</h2>
         <p className="text-sm">
           <b>{viewed}</b>/{participants.length} {m.unwrapped}
         </p>
       </div>
+      {groupToken && <p className="mt-2 text-sm leading-relaxed">{m.ownLinksBody}</p>}
       <ul className="mt-5 space-y-3">
         {participants.map((p, i) => (
           <li
@@ -105,9 +125,14 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
           >
             <div>
               <p className="display text-3xl">{p.name}</p>
-              <p className="mt-1 text-xs">{p.viewed_at ? m.hasUnwrapped : m.notOpened}</p>
+              <p className="mt-1 text-xs">
+                {p.viewed_at ? m.hasUnwrapped : claimed.has(p.id) ? m.pickedName : m.notOpened}
+              </p>
             </div>
-            <CopyButton text={`${origin}/draw/r/${p.reveal_token}`} name={p.name} />
+            <div className="flex flex-wrap items-center gap-2">
+              {claimed.has(p.id) && <UnlockButton name={p.name} action={unlockName.bind(null, token, p.id)} />}
+              <CopyButton text={`${origin}/draw/r/${p.reveal_token}`} name={p.name} />
+            </div>
           </li>
         ))}
       </ul>

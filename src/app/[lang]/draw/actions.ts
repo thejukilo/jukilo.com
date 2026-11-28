@@ -13,6 +13,7 @@ import { validateDraw } from "@/lib/parse";
 import { isTokenShape, newToken } from "@/lib/tokens";
 import { LANGS } from "@/lib/i18n";
 import { requestDict } from "@/lib/lang-server";
+import { rememberOnThisPhone } from "@/lib/group";
 
 /** Pages live under /[lang]/…, so refresh both languages. */
 function revalidate(path: string) {
@@ -131,11 +132,34 @@ export async function redraw(adminToken: string) {
 /** Called when a participant taps "reveal", so link previews don't count as a view. */
 export async function markViewed(revealToken: string) {
   if (!isTokenShape(revealToken)) return;
-  await db()
+  const now = new Date().toISOString();
+  const { data: me } = await db()
     .from("participants")
-    .update({ viewed_at: new Date().toISOString() })
+    .select("id, draw_id")
     .eq("reveal_token", revealToken)
-    .is("viewed_at", null);
+    .maybeSingle<{ id: string; draw_id: string }>();
+  if (!me) return;
+  await db().from("participants").update({ viewed_at: now }).eq("id", me.id).is("viewed_at", null);
+  // Someone who opened their own personal link owns that name in the group
+  // link too, and this phone remembers it. Fails quietly before the migration.
+  await db().from("participants").update({ claimed_at: now }).eq("id", me.id).is("claimed_at", null);
+  await rememberOnThisPhone(me.draw_id, revealToken);
+}
+
+/**
+ * The organiser frees a name that someone picked by mistake. The personal
+ * link changes, so the phone that picked it can't see the result any more.
+ */
+export async function unlockName(adminToken: string, participantId: string) {
+  const drawId = await drawIdForAdmin(adminToken);
+  if (!drawId) return;
+  const { error } = await db()
+    .from("participants")
+    .update({ reveal_token: newToken(), claimed_at: null, viewed_at: null, pin_hash: null, pin_fails: 0 })
+    .eq("id", participantId)
+    .eq("draw_id", drawId);
+  if (error) console.error("unlockName failed", error);
+  revalidate(`/draw/manage/${adminToken}`);
 }
 
 async function drawIdForAdmin(adminToken: string): Promise<string | null> {
