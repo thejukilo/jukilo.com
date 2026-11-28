@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import {
+  findDraw,
   requestReset,
   setNewPassword,
   signIn,
@@ -73,7 +74,7 @@ export function SignInForm({ next }: { next: string }) {
           {upPending ? a.oneSec : a.createAccount}
         </button>
       </div>
-      <Link href="/draw/forgot" className="inline-block text-sm underline decoration-hotpink decoration-2 underline-offset-4">
+      <Link href="/draw/find" className="inline-block text-sm underline decoration-hotpink decoration-2 underline-offset-4">
         {a.forgot}
       </Link>
     </form>
@@ -103,6 +104,32 @@ export function ResetForm() {
       <Note state={state} />
       <button disabled={pending} className="pill">
         {pending ? a.saving : a.saveNew}
+      </button>
+    </form>
+  );
+}
+
+export function FindForm() {
+  const [state, action, pending] = useActionState(findDraw, {});
+  const f = useT().find;
+  return (
+    <form action={action} className="mt-10 space-y-7">
+      <label className="block">
+        <span className="draw-label">{f.label}</span>
+        <input
+          name="code"
+          required
+          defaultValue={state.code}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder="XXXX-XXXX-XXXX"
+          className="draw-field mt-3 font-mono text-xl tracking-widest uppercase"
+        />
+      </label>
+      <Note state={state} />
+      <button disabled={pending} className="pill">
+        {pending ? f.looking : f.open}
       </button>
     </form>
   );

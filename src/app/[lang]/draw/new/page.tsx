@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { redirect } from "next/navigation";
 import { isConfigured } from "@/lib/supabase";
 import { authConfigured, currentUser } from "@/lib/auth";
 import { getDict, isLang } from "@/lib/i18n";
@@ -19,8 +18,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/draw/new">): Pr
 export default async function NewDrawPage(props: PageProps<"/[lang]/draw/new">) {
   await connection();
   const t = await pageDict(props.params);
-  // With sign-in set up, organisers need an account so they can edit draws later.
-  if (authConfigured() && !(await currentUser())) redirect("/draw/login?next=/draw/new");
+  const signedInAs = authConfigured() ? ((await currentUser())?.email ?? null) : false;
   return (
     <div className="relative mx-auto max-w-2xl px-4 py-14 sm:py-20">
       <Snowflake color="#ff8ad8" className="pointer-events-none absolute right-4 top-10 w-14 rotate-12 sm:-right-16 sm:w-20" />
@@ -31,7 +29,7 @@ export default async function NewDrawPage(props: PageProps<"/[lang]/draw/new">) 
         {t.newDraw.heading[1]}
       </h1>
       {isConfigured() ? (
-        <CreateDrawForm />
+        <CreateDrawForm signedInAs={signedInAs} />
       ) : (
         <p className="mt-8 rounded-2xl border-2 border-ink bg-white p-5">
           {t.newDraw.notConnected}

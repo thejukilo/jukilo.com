@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./supabase";
 import { drawNames } from "./draw";
-import { isTokenShape } from "./tokens";
+import { isTokenShape, newRecoveryCode, normalizeRecoveryCode } from "./tokens";
 
 export type Draw = {
   id: string;
@@ -45,6 +45,46 @@ export async function claimDraw(adminToken: string, userId: string) {
     .eq("admin_token", adminToken)
     .is("owner_id", null);
   if (error) console.error("claimDraw failed", error);
+}
+
+/**
+ * The draw's short recovery code, made on first use. Returns null if the
+ * recovery_code column doesn't exist yet (migration not run).
+ */
+export async function ensureRecoveryCode(adminToken: string): Promise<string | null> {
+  const { data, error } = await db()
+    .from("draws")
+    .select("recovery_code")
+    .eq("admin_token", adminToken)
+    .maybeSingle<{ recovery_code: string | null }>();
+  if (error || !data) return null;
+  if (data.recovery_code) return data.recovery_code;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const code = newRecoveryCode();
+    const { error: uErr } = await db()
+      .from("draws")
+      .update({ recovery_code: code })
+      .eq("admin_token", adminToken)
+      .is("recovery_code", null);
+    if (!uErr) return code;
+  }
+  return null;
+}
+
+/** The organiser token for a typed recovery code, or null. */
+export async function adminTokenForCode(input: string): Promise<string | null> {
+  const code = normalizeRecoveryCode(input);
+  if (!code) return null;
+  const { data, error } = await db()
+    .from("draws")
+    .select("admin_token")
+    .eq("recovery_code", code)
+    .maybeSingle<{ admin_token: string }>();
+  if (error) {
+    console.error("adminTokenForCode failed", error);
+    return null;
+  }
+  return data?.admin_token ?? null;
 }
 
 export async function getDrawForAdmin(adminToken: string) {

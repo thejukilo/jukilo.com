@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { authClient } from "@/lib/auth";
 import { publicOrigin } from "@/lib/origin";
+import { signInOrCreate } from "@/lib/accounts";
+import { adminTokenForCode } from "@/lib/draws";
 import { requestDict } from "@/lib/lang-server";
 
 export type AuthState = { error?: string; message?: string; email?: string };
@@ -26,24 +28,25 @@ export async function signIn(_prev: AuthState, form: FormData): Promise<AuthStat
   const { error } = await (await authClient()).auth.signInWithPassword({ email, password });
   if (error) {
     const e = (await requestDict()).errors;
-    return { email, error: error.code === "email_not_confirmed" ? e.notConfirmed : e.wrongPassword };
+    // Old accounts still waiting for a confirmation email: let them in anyway.
+    if (error.code === "email_not_confirmed" && !("error" in (await signInOrCreate(email, password)))) {
+      redirect(safeNext(form.get("next")));
+    }
+    return { email, error: e.wrongPassword };
   }
   redirect(safeNext(form.get("next")));
 }
 
+/** Creates the account on the spot (no confirmation email) and signs in. */
 export async function signUp(_prev: AuthState, form: FormData): Promise<AuthState> {
   const { email, password } = credentials(form);
   const e = (await requestDict()).errors;
   if (password.length < 8) return { email, error: e.shortPassword };
-  const next = safeNext(form.get("next"));
-  const { data, error } = await (await authClient()).auth.signUp({
-    email,
-    password,
-    options: { emailRedirectTo: `${await publicOrigin()}/draw/auth/callback?next=${encodeURIComponent(next)}` },
-  });
-  if (error) return { email, error: error.message.toLowerCase() };
-  if (data.session) redirect(next);
-  return { email, message: e.checkEmail };
+  const account = await signInOrCreate(email, password);
+  if ("error" in account) {
+    return { email, error: account.error === "wrongPassword" ? e.emailTaken : e.accountFailed };
+  }
+  redirect(safeNext(form.get("next")));
 }
 
 export async function requestReset(_prev: AuthState, form: FormData): Promise<AuthState> {
@@ -67,4 +70,14 @@ export async function setNewPassword(_prev: AuthState, form: FormData): Promise<
 export async function signOut() {
   await (await authClient()).auth.signOut();
   redirect("/draw");
+}
+
+export type FindState = { error?: string; code?: string };
+
+/** Opens a draw's organiser page from its recovery code. */
+export async function findDraw(_prev: FindState, form: FormData): Promise<FindState> {
+  const code = String(form.get("code") ?? "").trim();
+  const token = code ? await adminTokenForCode(code) : null;
+  if (!token) return { code, error: (await requestDict()).errors.codeUnknown };
+  redirect(`/draw/manage/${token}`);
 }

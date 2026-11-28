@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicOrigin } from "@/lib/origin";
-import { claimDraw, getDrawForAdmin } from "@/lib/draws";
+import { claimDraw, ensureRecoveryCode, getDrawForAdmin } from "@/lib/draws";
 import { authConfigured, currentUser } from "@/lib/auth";
 import { formatShortDate } from "@/lib/i18n";
 import { metaDict, pageDict } from "@/lib/lang-server";
@@ -30,6 +30,7 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
   const { draw, participants, exclusionCount } = data;
   const user = authConfigured() ? await currentUser() : null;
   if (user) await claimDraw(token, user.id);
+  const code = await ensureRecoveryCode(token);
 
   const origin = await publicOrigin();
   const viewed = participants.filter((p) => p.viewed_at).length;
@@ -80,9 +81,14 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
 
       <div className="mt-10 rounded-[2rem] bg-ink p-6 text-paper">
         <p className="display text-3xl text-zap">{m.bookmarkTitle}</p>
-        <p className="mt-2 text-sm leading-relaxed text-paper/85">
-          {m.bookmarkBody}
-        </p>
+        <p className="mt-2 text-sm leading-relaxed text-paper/85">{m.bookmarkBody}</p>
+        {code && (
+          <div className="mt-5 rounded-2xl bg-paper p-4 text-ink">
+            <p className="text-xs font-bold">{m.codeLabel}</p>
+            <p className="mt-1 select-all font-mono text-2xl font-bold tracking-widest">{code}</p>
+            <p className="mt-2 text-xs leading-relaxed">{m.codeHint}</p>
+          </div>
+        )}
       </div>
 
       <div className="mt-12 flex items-end justify-between gap-4">
