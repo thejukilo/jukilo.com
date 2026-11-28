@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getReveal } from "@/lib/draws";
 import { metaDict, pageDict } from "@/lib/lang-server";
-import { addWish, markViewed, removeWish } from "../../actions";
+import { addWish, mailMyLink, markViewed, removeWish } from "../../actions";
+import { mailConfigured } from "@/lib/mail";
 import { MyWishes } from "./wishes";
 import { Reveal } from "./reveal";
 import { OwnLink } from "./own-link";
@@ -34,7 +35,7 @@ export default async function RevealPage(props: PageProps<"/[lang]/draw/r/[token
         ) : (
           <p className="mt-8">{t.reveal.notDrawn}</p>
         )}
-        <OwnLink link={`${origin}/draw/r/${token}`} title={draw.title} />
+        <OwnLink link={`${origin}/draw/r/${token}`} mail={mailConfigured() ? mailMyLink.bind(null, token) : null} />
         {draw.budget && (
           <dl className="mt-12 flex justify-center gap-3 text-sm">
             {draw.budget && (

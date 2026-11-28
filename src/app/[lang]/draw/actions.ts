@@ -13,6 +13,8 @@ import { validateDraw } from "@/lib/parse";
 import { isTokenShape, newToken } from "@/lib/tokens";
 import { LANGS } from "@/lib/i18n";
 import { requestDict } from "@/lib/lang-server";
+import { publicOrigin } from "@/lib/origin";
+import { escapeHtml, isEmail, mailConfigured, sendMail } from "@/lib/mail";
 
 /** Pages live under /[lang]/…, so refresh both languages. */
 function revalidate(path: string) {
@@ -348,4 +350,43 @@ export async function removeWish(revealToken: string, wishId: string) {
   if (!me) return;
   await db().from("wishes").delete().eq("id", wishId).eq("participant_id", me.id);
   revalidate(`/draw/r/${revealToken}`);
+}
+
+export type MailState = { ok?: boolean; error?: string; email?: string };
+const MAX_LINK_MAILS = 5;
+
+/** Emails a person their own link. Only that link, max a few times per person. */
+export async function mailMyLink(revealToken: string, _prev: MailState, form: FormData): Promise<MailState> {
+  const t = await requestDict();
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!isEmail(email)) return { error: t.ownLink.badEmail, email };
+  if (!mailConfigured() || !isTokenShape(revealToken)) return { error: t.ownLink.mailFailed, email };
+
+  const { data: me, error } = await db()
+    .from("participants")
+    .select("id, name, draw_id, link_mails")
+    .eq("reveal_token", revealToken)
+    .maybeSingle<{ id: string; name: string; draw_id: string; link_mails: number }>();
+  if (error || !me) {
+    if (error) console.error("mailMyLink lookup failed", error);
+    return { error: t.ownLink.mailFailed, email };
+  }
+  if (me.link_mails >= MAX_LINK_MAILS) return { error: t.ownLink.tooMany, email };
+  await db().from("participants").update({ link_mails: me.link_mails + 1 }).eq("id", me.id);
+
+  const link = `${await publicOrigin()}/draw/r/${revealToken}`;
+  const { data: draw } = await db().from("draws").select("title").eq("id", me.draw_id).maybeSingle<{ title: string }>();
+  const title = draw?.title ?? "";
+  const sent = await sendMail({
+    to: email,
+    subject: t.ownLink.mailSubject(title),
+    text: t.ownLink.mailText(me.name, title, link),
+    html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#0d0d0d">
+<p>${escapeHtml(t.ownLink.mailHi(me.name))}</p>
+<p>${escapeHtml(t.ownLink.mailIntro(title))}</p>
+<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#0d0d0d;color:#fff200;padding:14px 22px;border-radius:999px;font-weight:bold;text-decoration:none">${escapeHtml(t.ownLink.mailButton)}</a></p>
+<p style="font-size:13px;color:#555">${escapeHtml(t.ownLink.mailKeep)}<br>${escapeHtml(link)}</p>
+</div>`,
+  });
+  return sent ? { ok: true, email } : { error: t.ownLink.mailFailed, email };
 }
