@@ -20,13 +20,13 @@ export default function DrawLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="draw-shell flex min-h-full flex-1 flex-col">
       <header className="relative z-20 border-b-2 border-ink bg-paper">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <Wordmark />
-          <div className="flex items-center gap-2">
-            <Link href="/draw/mine" className="whitespace-nowrap px-2 py-2 text-sm font-bold underline-offset-4 hover:underline">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <Link href="/draw/mine" className="whitespace-nowrap px-2 py-2 text-xs font-bold underline-offset-4 hover:underline sm:text-sm">
               my draws
             </Link>
-            <Link href="/draw/new" className="pill-ghost whitespace-nowrap">
+            <Link href="/draw/new" className="pill-ghost whitespace-nowrap px-3 text-xs sm:px-4 sm:text-sm">
               start a draw
             </Link>
           </div>

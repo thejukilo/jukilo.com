@@ -66,8 +66,8 @@ export function DrawForm({
         />
       </label>
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        <label className="block">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+        <label className="block min-w-0">
           <span className="draw-label">budget</span>
           <Hint>optional</Hint>
           <input
@@ -78,7 +78,7 @@ export function DrawForm({
             className="draw-field mt-3"
           />
         </label>
-        <label className="block">
+        <label className="block min-w-0">
           <span className="draw-label">swap day</span>
           <Hint>optional</Hint>
           <input name="event_date" defaultValue={v.event_date} type="date" className="draw-field mt-3" />
