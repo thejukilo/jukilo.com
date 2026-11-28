@@ -243,6 +243,9 @@ export async function addWish(revealToken: string, prev: WishState, form: FormDa
     .from("wishes")
     .select("*", { count: "exact", head: true })
     .eq("participant_id", me.id);
+  if (cErr?.code === "PGRST205" || cErr?.code === "42P01") {
+    return { error: "wish lists aren't switched on yet. try again later." };
+  }
   if (cErr) throw cErr;
   if ((count ?? 0) >= 12) return { error: "that's 12 wishes. delete one to add another." };
 
