@@ -51,14 +51,24 @@ export function GroupPicker({
   );
 }
 
-function Panel({ title, children, onBack }: { title: string; children: React.ReactNode; onBack: () => void }) {
+function Panel({
+  title,
+  children,
+  onBack,
+  backLabel,
+}: {
+  title: string;
+  children: React.ReactNode;
+  onBack: () => void;
+  backLabel?: string;
+}) {
   const g = useT().group;
   return (
     <div className="pop-in mt-8 rounded-[2rem] border-2 border-ink bg-paper p-6 text-left">
       <h2 className="display text-4xl leading-tight">{title}</h2>
       {children}
       <button type="button" onClick={onBack} className="mt-4 w-full py-3 text-sm font-bold underline underline-offset-4">
-        {g.back}
+        {backLabel ?? g.back}
       </button>
     </div>
   );
@@ -99,7 +109,7 @@ function ConfirmPanel({
 function TakenPanel({ person, onBack }: { person: GroupPerson; onBack: () => void }) {
   const g = useT().group;
   return (
-    <Panel title={g.takenTitle(person.name)} onBack={onBack}>
+    <Panel title={g.takenTitle(person.name)} onBack={onBack} backLabel={g.backToList}>
       <p className="mt-3 text-sm leading-relaxed">{g.takenBody}</p>
       <p className="mt-5 rounded-2xl bg-zap p-3 text-sm leading-relaxed">{g.takenWrong}</p>
     </Panel>
