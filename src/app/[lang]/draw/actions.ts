@@ -249,29 +249,52 @@ export async function addWish(revealToken: string, prev: WishState, form: FormDa
   const url = urlMatch?.[0].slice(0, 2000) ?? null;
   const text = (raw.replace(url ?? "", "").trim() || "").slice(0, 200);
 
-  const { count, error: cErr } = await db()
+  // Count with a normal select: a HEAD count request returns no error details,
+  // so a missing table couldn't be told apart from other problems.
+  const { data: existing, error: cErr } = await db()
     .from("wishes")
-    .select("*", { count: "exact", head: true })
-    .eq("participant_id", me.id);
-  if (cErr?.code === "PGRST205" || cErr?.code === "42P01") {
+    .select("id")
+    .eq("participant_id", me.id)
+    .limit(12);
+  if (cErr) {
+    console.error("addWish: wishes table not readable", cErr);
     return { error: t.errors.wishesOff };
   }
-  if (cErr) throw cErr;
-  if ((count ?? 0) >= 12) return { error: t.errors.wishesFull };
+  if (existing.length >= 12) return { error: t.errors.wishesFull };
 
-  const preview = url ? await fetchPreview(url) : {};
-  const { error } = await db().from("wishes").insert({
+  // A preview is a bonus: if the shop blocks us or is slow, save the plain link.
+  const preview: { title?: string; image?: string; price?: string } = url ? await fetchPreview(url) : {};
+  const fallbackText = url ? safeHost(url) : "";
+  const row = {
     draw_id: me.draw_id,
     participant_id: me.id,
-    text: text || preview.title?.slice(0, 200) || new URL(url!).hostname.replace(/^www\./, ""),
+    text: text || preview.title?.slice(0, 200) || fallbackText,
     url,
-    title: preview.title ?? null,
-    image_url: preview.image ?? null,
-    price: preview.price ?? null,
+  };
+  let { error } = await db().from("wishes").insert({
+    ...row,
+    title: preview.title?.slice(0, 300) ?? null,
+    image_url: preview.image?.slice(0, 2000) ?? null,
+    price: preview.price?.slice(0, 40) ?? null,
   });
-  if (error) throw error;
+  if (error) {
+    console.error("addWish: insert with preview failed, retrying plain", error);
+    ({ error } = await db().from("wishes").insert(row));
+  }
+  if (error) {
+    console.error("addWish: insert failed", error);
+    return { error: t.errors.wishesOff };
+  }
   revalidate(`/draw/r/${revealToken}`);
   return { ok: (prev.ok ?? 0) + 1 };
+}
+
+function safeHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url.slice(0, 200);
+  }
 }
 
 export async function removeWish(revealToken: string, wishId: string) {
