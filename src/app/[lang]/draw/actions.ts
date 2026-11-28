@@ -6,7 +6,7 @@ import { db, isConfigured } from "@/lib/supabase";
 import { runDraw } from "@/lib/draws";
 import { currentUser } from "@/lib/auth";
 import { signInOrCreate } from "@/lib/accounts";
-import { fetchPreview, titleFromUrl } from "@/lib/preview";
+import { fetchPreview, titleFromUrl, type LinkPreview } from "@/lib/preview";
 import { bolPreview } from "@/lib/bol";
 import { ImpossibleDrawError } from "@/lib/draw";
 import { validateDraw } from "@/lib/parse";
@@ -284,12 +284,17 @@ export async function addWish(revealToken: string, prev: WishState, form: FormDa
   if (existing.length >= 12) return { error: t.errors.wishesFull };
 
   // A preview is a bonus: if the shop blocks us or is slow, save the plain link.
-  const preview: { title?: string; image?: string; price?: string } = url ? ((await bolPreview(url)) ?? (await fetchPreview(url))) : {};
-  const fallbackText = url ? safeHost(url) : "";
+  const preview: LinkPreview = url ? ((await bolPreview(url)) ?? (await fetchPreview(url))) : {};
+  const fallbackText = url ? t.wishes.shopProduct(shopName(preview.finalUrl ?? url)) : "";
   const row = {
     draw_id: me.draw_id,
     participant_id: me.id,
-    text: text || preview.title?.slice(0, 200) || (url && titleFromUrl(url)) || fallbackText,
+    text:
+      text ||
+      preview.title?.slice(0, 200) ||
+      (preview.finalUrl && titleFromUrl(preview.finalUrl)) ||
+      (url && titleFromUrl(url)) ||
+      fallbackText,
     url,
   };
   let { error } = await db().from("wishes").insert({
@@ -310,11 +315,14 @@ export async function addWish(revealToken: string, prev: WishState, form: FormDa
   return { ok: (prev.ok ?? 0) + 1 };
 }
 
-function safeHost(url: string): string {
+/** "www.amazon.com.be" or "amzn.eu" gives "amazon"; "bol.com" gives "bol.com". */
+function shopName(url: string): string {
   try {
-    return new URL(url).hostname.replace(/^www\./, "");
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    if (/(^|\.)(amazon|amzn)\./.test(host)) return "amazon";
+    return host.slice(0, 60);
   } catch {
-    return url.slice(0, 200);
+    return "shop";
   }
 }
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePreview, titleFromUrl } from "./preview.ts";
+import { isBlockedTitle, parsePreview, titleFromUrl } from "./preview.ts";
 
 const base = new URL("https://www.bol.com/be/nl/p/lamp/123/");
 
@@ -35,4 +35,13 @@ test("titleFromUrl reads product slugs", () => {
   );
   assert.equal(titleFromUrl("https://www.amazon.com.be/-/en/Cosy-Reading-Lamp/dp/B0ABC12345"), "Cosy Reading Lamp");
   assert.equal(titleFromUrl("https://example.com/"), undefined);
+});
+
+test("isBlockedTitle spots shop error and bot pages", () => {
+  for (const t of ["Server Busy", "Amazon.com - Robot Check", "Just a moment...", "404 Not Found", "Access Denied"]) {
+    assert.equal(isBlockedTitle(t), true, t);
+  }
+  for (const t of ["Lancôme Idôle 50 ml", "LEGO Architecture Notre-Dame", undefined]) {
+    assert.equal(isBlockedTitle(t), false, String(t));
+  }
 });
