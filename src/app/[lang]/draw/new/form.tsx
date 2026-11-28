@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createDraw, type CreateState } from "../actions";
 import { useT } from "../../lang";
+import { PairPicker } from "./pairs";
 
 type Values = Record<string, string>;
 
@@ -63,6 +64,13 @@ export function DrawForm({
   const [state, action, pending] = useActionState<CreateState, FormData>(serverAction, {});
   const v: Values = state.values ?? initial;
   const f = useT().form;
+  const [namesText, setNamesText] = useState(v.names ?? "");
+  // After a failed save the form is reset to the values sent back: follow along.
+  const [seenValues, setSeenValues] = useState(state.values);
+  if (state.values !== seenValues) {
+    setSeenValues(state.values);
+    setNamesText(state.values?.names ?? "");
+  }
 
   return (
     <form action={action} className="mt-10 space-y-9">
@@ -84,6 +92,7 @@ export function DrawForm({
         <textarea
           name="names"
           defaultValue={v.names}
+          onChange={(e) => setNamesText(e.target.value)}
           required
           rows={7}
           placeholder={f.namesPlaceholder}
@@ -91,36 +100,23 @@ export function DrawForm({
         />
       </label>
 
-      <label className="block">
+      <div>
         <span className="draw-label">{f.exclusions}</span>
         <Hint>{f.exclusionsHint}</Hint>
-        <textarea
-          name="exclusions"
-          defaultValue={v.exclusions}
-          rows={3}
-          placeholder={f.exclusionsPlaceholder}
+        <PairPicker key={v.exclusions ?? ""} namesText={namesText} initial={v.exclusions ?? ""} />
+      </div>
+
+      <label className="block">
+        <span className="draw-label">{f.budget}</span>
+        <Hint>{f.optional}</Hint>
+        <input
+          name="budget"
+          defaultValue={v.budget}
+          maxLength={60}
+          placeholder={f.budgetPlaceholder}
           className="draw-field mt-3"
         />
       </label>
-
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <label className="block min-w-0">
-          <span className="draw-label">{f.budget}</span>
-          <Hint>{f.optional}</Hint>
-          <input
-            name="budget"
-            defaultValue={v.budget}
-            maxLength={60}
-            placeholder={f.budgetPlaceholder}
-            className="draw-field mt-3"
-          />
-        </label>
-        <label className="block min-w-0">
-          <span className="draw-label">{f.swapDay}</span>
-          <Hint>{f.optional}</Hint>
-          <input name="event_date" defaultValue={v.event_date} type="date" className="draw-field mt-3" />
-        </label>
-      </div>
 
       <label className="block">
         <span className="draw-label">{f.note}</span>

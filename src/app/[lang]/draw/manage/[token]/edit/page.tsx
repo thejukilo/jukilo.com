@@ -32,7 +32,6 @@ export default async function EditDrawPage(props: PageProps<"/[lang]/draw/manage
         initial={{
           title: draw.title,
           budget: draw.budget ?? "",
-          event_date: draw.event_date ?? "",
           message: draw.message ?? "",
           names: participants.map((p) => p.name).join("\n"),
           exclusions: pairs.map(([a, b]) => `${a} & ${b}`).join("\n"),
