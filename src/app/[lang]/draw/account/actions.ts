@@ -1,17 +1,12 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authClient } from "@/lib/auth";
+import { publicOrigin } from "@/lib/origin";
 import { requestDict } from "@/lib/lang-server";
 
 export type AuthState = { error?: string; message?: string; email?: string };
 
-async function origin() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  return `${h.get("x-forwarded-proto") ?? "https"}://${host}`;
-}
 
 /** Only allow redirects back into the draw app. */
 function safeNext(value: FormDataEntryValue | null): string {
@@ -44,7 +39,7 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
   const { data, error } = await (await authClient()).auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${await origin()}/draw/auth/callback?next=${encodeURIComponent(next)}` },
+    options: { emailRedirectTo: `${await publicOrigin()}/draw/auth/callback?next=${encodeURIComponent(next)}` },
   });
   if (error) return { email, error: error.message.toLowerCase() };
   if (data.session) redirect(next);
@@ -54,7 +49,7 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
 export async function requestReset(_prev: AuthState, form: FormData): Promise<AuthState> {
   const { email } = credentials(form);
   await (await authClient()).auth.resetPasswordForEmail(email, {
-    redirectTo: `${await origin()}/draw/auth/callback?next=/draw/reset`,
+    redirectTo: `${await publicOrigin()}/draw/auth/callback?next=/draw/reset`,
   });
   // Same answer whether or not the email exists.
   return { email, message: (await requestDict()).errors.resetSent };

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { headers } from "next/headers";
+import { publicOrigin } from "@/lib/origin";
 import { getDrawForAdmin } from "@/lib/draws";
 import { formatShortDate } from "@/lib/i18n";
 import { metaDict, pageDict } from "@/lib/lang-server";
@@ -28,10 +28,7 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
   if (!data) notFound();
   const { draw, participants, exclusionCount } = data;
 
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const proto = h.get("x-forwarded-proto") ?? "https";
-  const origin = `${proto}://${host}`;
+  const origin = await publicOrigin();
   const viewed = participants.filter((p) => p.viewed_at).length;
 
   const facts = [
