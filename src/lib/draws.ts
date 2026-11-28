@@ -147,16 +147,18 @@ export async function wishesOf(participantId: string): Promise<Wish[]> {
 }
 
 export async function getDrawsForOwner(ownerId: string) {
+  // Count people by fetching their ids: Supabase turns off aggregates such as
+  // participants(count) by default, and asking for one fails the whole query.
   const { data, error } = await db()
     .from("draws")
-    .select("id, title, event_date, admin_token, created_at, participants(count)")
+    .select("id, title, event_date, admin_token, created_at, participants(id)")
     .eq("owner_id", ownerId)
     .order("created_at", { ascending: false })
     .returns<
-      { id: string; title: string; event_date: string | null; admin_token: string; participants: { count: number }[] }[]
+      { id: string; title: string; event_date: string | null; admin_token: string; participants: { id: string }[] }[]
     >();
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map((d) => ({ ...d, peopleCount: d.participants.length }));
 }
 
 /** Exclusions as unique two-way pairs of names, for the edit form. */

@@ -41,7 +41,7 @@ export default async function MyDrawsPage(props: PageProps<"/[lang]/draw/mine">)
                 className={`${colors[i % colors.length]} flex min-h-20 items-center justify-between gap-4 rounded-3xl px-5 py-4 transition-transform active:scale-[0.98] sm:hover:-rotate-1`}
               >
                 <span className="display text-3xl">{d.title}</span>
-                <span className="shrink-0 text-xs">{t.manage.people(d.participants[0]?.count ?? 0)}</span>
+                <span className="shrink-0 text-xs">{t.manage.people(d.peopleCount)}</span>
               </Link>
             </li>
           ))}
