@@ -55,7 +55,7 @@ function jsonLdPrice(html: string): string | undefined {
   }
 }
 
-function formatPrice(amount: string, currency?: string): string | undefined {
+export function formatPrice(amount: string, currency?: string): string | undefined {
   const n = Number(amount.replace(",", "."));
   if (!Number.isFinite(n) || n <= 0) return undefined;
   const symbol = currency === "EUR" ? "€" : currency === "CHF" ? "CHF " : currency === "USD" ? "$" : currency === "GBP" ? "£" : currency ? `${currency} ` : "€";
