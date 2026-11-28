@@ -6,6 +6,7 @@ import { db, isConfigured } from "@/lib/supabase";
 import { runDraw } from "@/lib/draws";
 import { currentUser } from "@/lib/auth";
 import { fetchPreview, titleFromUrl } from "@/lib/preview";
+import { bolPreview } from "@/lib/bol";
 import { ImpossibleDrawError } from "@/lib/draw";
 import { validateDraw } from "@/lib/parse";
 import { isTokenShape, newToken } from "@/lib/tokens";
@@ -263,7 +264,7 @@ export async function addWish(revealToken: string, prev: WishState, form: FormDa
   if (existing.length >= 12) return { error: t.errors.wishesFull };
 
   // A preview is a bonus: if the shop blocks us or is slow, save the plain link.
-  const preview: { title?: string; image?: string; price?: string } = url ? await fetchPreview(url) : {};
+  const preview: { title?: string; image?: string; price?: string } = url ? ((await bolPreview(url)) ?? (await fetchPreview(url))) : {};
   const fallbackText = url ? safeHost(url) : "";
   const row = {
     draw_id: me.draw_id,
