@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, isConfigured } from "@/lib/supabase";
 import { runDraw } from "@/lib/draws";
 import { currentUser } from "@/lib/auth";
-import { fetchPreview } from "@/lib/preview";
+import { fetchPreview, titleFromUrl } from "@/lib/preview";
 import { ImpossibleDrawError } from "@/lib/draw";
 import { validateDraw } from "@/lib/parse";
 import { isTokenShape, newToken } from "@/lib/tokens";
@@ -268,7 +268,7 @@ export async function addWish(revealToken: string, prev: WishState, form: FormDa
   const row = {
     draw_id: me.draw_id,
     participant_id: me.id,
-    text: text || preview.title?.slice(0, 200) || fallbackText,
+    text: text || preview.title?.slice(0, 200) || (url && titleFromUrl(url)) || fallbackText,
     url,
   };
   let { error } = await db().from("wishes").insert({
