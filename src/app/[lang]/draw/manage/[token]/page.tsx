@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicOrigin } from "@/lib/origin";
-import { getDrawForAdmin } from "@/lib/draws";
+import { claimDraw, getDrawForAdmin } from "@/lib/draws";
+import { authConfigured, currentUser } from "@/lib/auth";
 import { formatShortDate } from "@/lib/i18n";
 import { metaDict, pageDict } from "@/lib/lang-server";
 import { redraw } from "../../actions";
@@ -27,6 +28,8 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
   const data = await getDrawForAdmin(token);
   if (!data) notFound();
   const { draw, participants, exclusionCount } = data;
+  const user = authConfigured() ? await currentUser() : null;
+  if (user) await claimDraw(token, user.id);
 
   const origin = await publicOrigin();
   const viewed = participants.filter((p) => p.viewed_at).length;
@@ -56,6 +59,18 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
           {m.edit}
         </Link>
       </div>
+
+      {authConfigured() && !user && (
+        <p className="mt-6 rounded-2xl border-2 border-ink bg-white p-4 text-sm">
+          {m.signInHint}{" "}
+          <Link
+            href={`/draw/login?next=${encodeURIComponent(`/draw/manage/${token}`)}`}
+            className="font-bold underline decoration-hotpink decoration-2 underline-offset-4"
+          >
+            {m.signInLink}
+          </Link>
+        </p>
+      )}
 
       {saved && (
         <p role="status" className="pop-in mt-6 rounded-2xl border-2 border-ink bg-lime p-4 font-bold">
