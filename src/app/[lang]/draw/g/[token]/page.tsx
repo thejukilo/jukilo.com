@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getGroup } from "@/lib/group";
 import { metaDict, pageDict } from "@/lib/lang-server";
-import { openWithPin, pickName } from "../actions";
+import { pickName } from "../actions";
 import { GroupPicker } from "./picker";
 
 // Always rendered per request: who picked what changes all the time.
@@ -29,7 +29,6 @@ export default async function GroupPage(props: PageProps<"/[lang]/draw/g/[token]
           people={data.people}
           onThisPhone={data.onThisPhone}
           pick={pickName.bind(null, token)}
-          open={openWithPin.bind(null, token)}
         />
       </div>
     </div>

@@ -155,7 +155,7 @@ export async function unlockName(adminToken: string, participantId: string) {
   if (!drawId) return;
   const { error } = await db()
     .from("participants")
-    .update({ reveal_token: newToken(), claimed_at: null, viewed_at: null, pin_hash: null, pin_fails: 0 })
+    .update({ reveal_token: newToken(), claimed_at: null, viewed_at: null })
     .eq("id", participantId)
     .eq("draw_id", drawId);
   if (error) console.error("unlockName failed", error);
