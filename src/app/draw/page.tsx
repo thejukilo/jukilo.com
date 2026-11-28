@@ -74,7 +74,7 @@ export default function DrawHome() {
       {/* hero */}
       <section className="relative overflow-hidden bg-zap">
         <GiftSticker
-          className="wobble pointer-events-none absolute -left-6 bottom-4 w-24 sm:bottom-auto sm:left-6 sm:top-10 sm:w-40"
+          className="wobble pointer-events-none absolute -left-4 bottom-3 w-20 sm:bottom-auto sm:left-6 sm:top-10 sm:w-40"
           style={{ "--tilt": "-10deg" } as React.CSSProperties}
         />
         <Snowflake className="pointer-events-none absolute right-4 top-8 w-16 rotate-12 sm:right-16 sm:w-24" />
@@ -91,7 +91,7 @@ export default function DrawHome() {
           className="pointer-events-none absolute bottom-24 right-[18%] hidden w-28 rotate-12 lg:block"
         />
 
-        <div className="relative mx-auto max-w-4xl px-4 pb-20 pt-24 text-center sm:pb-28 sm:pt-28">
+        <div className="relative mx-auto max-w-4xl px-4 pb-32 pt-24 text-center sm:pb-28 sm:pt-28">
           <ul className="flex flex-wrap justify-center gap-2" aria-label="good for">
             {occasions.map((o) => (
               <li key={o.label} className={`chip ${o.bg}`}>
