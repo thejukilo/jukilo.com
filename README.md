@@ -24,7 +24,15 @@ The Jukilo website and the name draw (Secret Santa) app. Next.js on Vercel, with
 
 1. Create a Supabase project. In the SQL editor, run `supabase/migrations/20261128000000_name_draw.sql` (or `supabase db push` with the CLI).
 2. In Vercel, import this repo and add the environment variables from `.env.example` (Supabase > Project settings > API). Keep the secret key (`sb_secret_…`) server-only. No publishable key is needed, because the browser never talks to Supabase directly.
-3. Deploy.
+3. Run `supabase/migrations/20261128120000_accounts_and_wishes.sql` too.
+4. For organiser sign-in, add `SUPABASE_PUBLISHABLE_KEY`, and in Supabase > Authentication > URL Configuration set the Site URL to the live address and add `https://draw.jukilo.com/**` and `https://jukilocom.vercel.app/**` as redirect URLs.
+5. Deploy.
+
+## Organisers and wish lists
+
+- Organisers sign in with one email and password (Supabase Auth) to create draws, see them under `/draw/mine` and edit them. Password reset goes by email. Participants never need an account.
+- Editing keeps everyone's person unless people or no-match pairs change; then names are drawn again and people who stay keep their links.
+- Participants add gift ideas on their reveal page. Pasting a product link (bol.com, amazon, any shop) fetches the title, image and price from the page's Open Graph / schema.org data. Shops that block bots (often Amazon) just show the link.
 
 ## Development
 

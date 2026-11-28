@@ -9,7 +9,7 @@ const occasions = [
 ];
 
 const perks = [
-  "no accounts",
+  "no app to install",
   "couples won't draw each other",
   "works in whatsapp",
   "free",
@@ -56,7 +56,7 @@ const faqs = [
   },
   {
     q: "does it cost anything?",
-    a: "nope. no ads, no sign-up, no email addresses.",
+    a: "nope. no ads. only the organiser makes an account, so they can edit the draw later.",
   },
 ];
 
@@ -121,7 +121,7 @@ export default function DrawHome() {
                 <path d="M4 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </Link>
-            <p className="text-xs">no sign-up · no emails</p>
+            <p className="text-xs">guests need nothing. no app, no account.</p>
           </div>
         </div>
       </section>

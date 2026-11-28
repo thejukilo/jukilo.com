@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { getDrawForAdmin } from "@/lib/draws";
@@ -23,6 +24,7 @@ function formatDate(date: string) {
 
 export default async function ManagePage(props: PageProps<"/draw/manage/[token]">) {
   const { token } = await props.params;
+  const { saved } = await props.searchParams;
   const data = await getDrawForAdmin(token);
   if (!data) notFound();
   const { draw, participants, exclusionCount } = data;
@@ -52,6 +54,18 @@ export default async function ManagePage(props: PageProps<"/draw/manage/[token]"
           </li>
         ))}
       </ul>
+
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link href={`/draw/manage/${token}/edit`} className="pill-ghost min-h-11 px-5">
+          edit draw
+        </Link>
+      </div>
+
+      {saved && (
+        <p role="status" className="pop-in mt-6 rounded-2xl border-2 border-ink bg-lime p-4 font-bold">
+          {saved === "redrawn" ? "saved, and names drawn again. send the links again to anyone who already looked." : "saved ✓"}
+        </p>
+      )}
 
       <div className="mt-10 rounded-[2rem] bg-ink p-6 text-paper">
         <p className="display text-3xl text-zap">bookmark this page</p>

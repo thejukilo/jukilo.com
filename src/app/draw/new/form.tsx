@@ -3,13 +3,27 @@
 import { useActionState } from "react";
 import { createDraw, type CreateState } from "../actions";
 
+type Values = Record<string, string>;
+
 function Hint({ children }: { children: React.ReactNode }) {
   return <span className="mt-1 block text-sm text-ink/60">{children}</span>;
 }
 
 export function CreateDrawForm() {
-  const [state, action, pending] = useActionState<CreateState, FormData>(createDraw, {});
-  const v = state.values ?? {};
+  return <DrawForm action={createDraw} submitLabel="draw the names" />;
+}
+
+export function DrawForm({
+  action: serverAction,
+  submitLabel,
+  initial = {},
+}: {
+  action: (prev: CreateState, form: FormData) => Promise<CreateState>;
+  submitLabel: string;
+  initial?: Values;
+}) {
+  const [state, action, pending] = useActionState<CreateState, FormData>(serverAction, {});
+  const v: Values = state.values ?? initial;
 
   return (
     <form action={action} className="mt-10 space-y-9">
@@ -91,7 +105,7 @@ export function CreateDrawForm() {
       )}
 
       <button type="submit" disabled={pending} className="pill w-full text-xl sm:w-auto">
-        {pending ? "shuffling…" : "draw the names"}
+        {pending ? "shuffling…" : submitLabel}
       </button>
     </form>
   );
