@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { GiftSticker, Snowflake } from "../../stickers";
 
 export function Reveal({
   receiver,
@@ -14,26 +15,71 @@ export function Reveal({
   if (!shown) {
     return (
       <div className="mt-8">
-        <p className="text-muted">Make sure nobody is looking over your shoulder.</p>
         <button
           type="button"
-          className="btn mt-6 px-8 py-4 text-lg"
+          className="shake-on-hover mx-auto block w-56 cursor-pointer rounded-full focus-visible:outline-4 focus-visible:outline-offset-8 focus-visible:outline-ink"
           onClick={() => {
             setShown(true);
             void onReveal();
           }}
+          aria-label="unwrap to see who you got"
         >
-          🎁 Show who I drew
+          <GiftSticker className="w-full" />
         </button>
+        <p className="display mt-6 text-3xl">tap to unwrap</p>
+        <p className="mt-2 text-sm">check nobody&apos;s looking over your shoulder.</p>
       </div>
     );
   }
 
   return (
-    <div className="mt-8 rounded-2xl bg-gradient-to-br from-[#ff9a4d] via-brand to-[#e2531b] p-8 text-white">
-      <p>You&apos;re buying a gift for</p>
-      <p className="mt-2 text-4xl font-semibold tracking-tight">{receiver}</p>
-      <p className="mt-4 text-sm text-white/80">Keep it secret! You can open this link again anytime.</p>
+    <div className="relative mt-10">
+      <Confetti />
+      <Snowflake color="#ff2fa8" className="pop-in absolute -left-2 -top-6 w-14" />
+      <Snowflake color="#39c6ff" className="pop-in absolute -right-2 bottom-0 w-12 [animation-delay:120ms]" />
+      <div className="pop-in rounded-[2.5rem] border-[3px] border-ink bg-paper px-6 py-10">
+        <p className="text-sm">you&apos;re buying a gift for</p>
+        <p
+          className="display mt-2 break-words text-7xl text-hotpink [-webkit-text-stroke:2px_#0d0d0d]"
+          aria-live="polite"
+        >
+          {receiver}
+        </p>
+        <p className="mt-6 text-xs">keep it quiet. this link works as often as you need it.</p>
+      </div>
+    </div>
+  );
+}
+
+const COLORS = ["#ff2fa8", "#39c6ff", "#34d34a", "#8f5bff", "#ff4a2e", "#0d0d0d"];
+
+function Confetti() {
+  // Generated once on click, so randomness can't cause a hydration mismatch.
+  const [pieces] = useState(() =>
+    Array.from({ length: 36 }, (_, i) => {
+      const angle = (i / 36) * Math.PI * 2 + Math.random() * 0.4;
+      const dist = 140 + Math.random() * 160;
+      return {
+        color: COLORS[i % COLORS.length],
+        round: i % 3 === 0,
+        style: {
+          "--dx": `${Math.cos(angle) * dist}px`,
+          "--dy": `${Math.sin(angle) * dist + 120}px`,
+          "--rot": `${Math.random() * 720 - 360}deg`,
+          animationDelay: `${Math.random() * 120}ms`,
+        } as CSSProperties,
+      };
+    }),
+  );
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-1/3 z-10" aria-hidden="true">
+      {pieces.map((p, i) => (
+        <span
+          key={i}
+          className={`confetti absolute block h-3 ${p.round ? "w-3 rounded-full" : "w-2"}`}
+          style={{ ...p.style, background: p.color }}
+        />
+      ))}
     </div>
   );
 }

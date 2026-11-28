@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 export function CopyButton({ text, name }: { text: string; name: string }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    const shareData = { title: "Your Secret Santa", text: `${name}, see who you drew:`, url: text };
+    const shareData = { title: "your secret santa", text: `${name}, here's who you got:`, url: text };
     if (navigator.share && navigator.canShare?.(shareData)) {
       try {
         await navigator.share(shareData);
@@ -19,8 +19,12 @@ export function CopyButton({ text, name }: { text: string; name: string }) {
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <button type="button" onClick={share} className="btn-secondary">
-      {copied ? "Copied ✓" : "Copy link"}
+    <button
+      type="button"
+      onClick={share}
+      className="rounded-full bg-ink px-5 py-2.5 text-sm font-bold lowercase text-paper transition-transform hover:-rotate-3 active:scale-95"
+    >
+      {copied ? "copied ✓" : "copy link"}
     </button>
   );
 }
@@ -32,16 +36,16 @@ export function RedrawButton({ action }: { action: () => Promise<void> }) {
     <button
       type="button"
       disabled={pending}
-      className="btn-secondary mt-3"
+      className="pill-ghost mt-5"
       onClick={() => {
-        if (!window.confirm("Re-draw all names? Everyone will get a new person.")) return;
+        if (!window.confirm("re-draw all names? everyone gets a new person.")) return;
         start(async () => {
           await action();
           setDone(true);
         });
       }}
     >
-      {pending ? "Re-drawing…" : done ? "Re-drawn ✓" : "Re-draw names"}
+      {pending ? "shuffling…" : done ? "re-drawn ✓" : "re-draw names"}
     </button>
   );
 }

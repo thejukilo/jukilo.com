@@ -14,8 +14,8 @@ export default function Home() {
           href="/draw"
           className="rounded-2xl border border-border bg-card p-6 transition hover:border-brand"
         >
-          <p className="text-2xl">🎁</p>
-          <h2 className="mt-3 text-lg font-semibold">Name draw</h2>
+          
+          <h2 className="text-lg font-semibold">Name draw</h2>
           <p className="mt-1 text-muted">
             Draw names for Secret Santa. Everyone gets a private link to see who they drew.
           </p>
@@ -24,8 +24,8 @@ export default function Home() {
           href="/privacy"
           className="rounded-2xl border border-border bg-card p-6 transition hover:border-brand"
         >
-          <p className="text-2xl">✈️</p>
-          <h2 className="mt-3 text-lg font-semibold">PPL Exam Prep</h2>
+          
+          <h2 className="text-lg font-semibold">PPL Exam Prep</h2>
           <p className="mt-1 text-muted">Privacy policy for the PPL Exam Prep app.</p>
         </Link>
       </section>
