@@ -1,7 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { authClient } from "@/lib/auth";
+import { revalidatePath } from "next/cache";
+import { authClient, currentUser } from "@/lib/auth";
+import { db } from "@/lib/supabase";
+import { LANGS } from "@/lib/i18n";
 import { publicOrigin } from "@/lib/origin";
 import { signInOrCreate } from "@/lib/accounts";
 import { adminTokenForCode } from "@/lib/draws";
@@ -80,4 +83,16 @@ export async function findDraw(_prev: FindState, form: FormData): Promise<FindSt
   const token = code ? await adminTokenForCode(code) : null;
   if (!token) return { code, error: (await requestDict()).errors.codeUnknown };
   redirect(`/draw/manage/${token}`);
+}
+
+/**
+ * Deletes one of the signed-in organiser's own draws. Participants, pairs,
+ * results and wishes go with it (on delete cascade in the database).
+ */
+export async function deleteDraw(drawId: string) {
+  const user = await currentUser();
+  if (!user) return;
+  const { error } = await db().from("draws").delete().eq("id", drawId).eq("owner_id", user.id);
+  if (error) console.error("deleteDraw failed", error);
+  for (const lang of LANGS) revalidatePath(`/${lang}/draw/mine`);
 }

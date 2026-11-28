@@ -5,7 +5,8 @@ import { connection } from "next/server";
 import { authConfigured, currentUser } from "@/lib/auth";
 import { getDrawsForOwner } from "@/lib/draws";
 import { metaDict, pageDict } from "@/lib/lang-server";
-import { signOut } from "../account/actions";
+import { deleteDraw, signOut } from "../account/actions";
+import { DrawRow } from "./row";
 
 export const instant = false;
 export async function generateMetadata(props: PageProps<"/[lang]/draw/mine">): Promise<Metadata> {
@@ -43,15 +44,14 @@ export default async function MyDrawsPage(props: PageProps<"/[lang]/draw/mine">)
       ) : (
         <ul className="mt-10 space-y-3">
           {draws.map((d, i) => (
-            <li key={d.id}>
-              <Link
-                href={`/draw/manage/${d.admin_token}`}
-                className={`${colors[i % colors.length]} flex min-h-20 items-center justify-between gap-4 rounded-3xl px-5 py-4 transition-transform active:scale-[0.98] sm:hover:-rotate-1`}
-              >
-                <span className="display text-3xl">{d.title}</span>
-                {d.peopleCount !== null && <span className="shrink-0 text-xs">{t.manage.people(d.peopleCount)}</span>}
-              </Link>
-            </li>
+            <DrawRow
+              key={d.id}
+              href={`/draw/manage/${d.admin_token}`}
+              title={d.title}
+              people={d.peopleCount !== null ? t.manage.people(d.peopleCount) : null}
+              color={colors[i % colors.length]}
+              onDelete={deleteDraw.bind(null, d.id)}
+            />
           ))}
         </ul>
       )}
