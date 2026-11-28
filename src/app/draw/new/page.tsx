@@ -18,7 +18,7 @@ export default async function NewDrawPage() {
       ) : (
         <p className="mt-6 rounded-lg border border-border bg-card p-4 text-muted">
           The name draw isn&apos;t connected to its database yet. Set SUPABASE_URL and
-          SUPABASE_SERVICE_ROLE_KEY to turn it on.
+          SUPABASE_SECRET_KEY to turn it on.
         </p>
       )}
     </div>

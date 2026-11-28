@@ -1,6 +1,6 @@
 -- Name draw (Secret Santa) schema.
 --
--- All access goes through the Next.js server with the service role key.
+-- All access goes through the Next.js server with the secret (service role) key.
 -- Row Level Security is enabled with no policies, so the public anon key
 -- cannot read or write any of these tables.
 

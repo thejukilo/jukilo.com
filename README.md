@@ -17,13 +17,13 @@ The Jukilo website and the name draw (Secret Santa) app. Next.js on Vercel, with
 
 - No accounts. The organiser gets a secret admin link, each participant a secret reveal link (192-bit random tokens).
 - The draw runs on the server (`src/lib/draw.ts`). The browser never sees the full list of pairs, and the organiser page doesn't show them either.
-- All database access is server-side with the Supabase service role key. Row Level Security is on with no policies, and `anon`/`authenticated` have no grants, so the public API can't read anything.
+- All database access is server-side with the Supabase secret key (`sb_secret_…`). Row Level Security is on with no policies, and `anon`/`authenticated` have no grants, so the public API can't read anything.
 - Exclusions are two-way ("Anna & Ben" means neither draws the other). If the exclusions make a draw impossible, the organiser gets a plain error.
 
 ## Setup
 
 1. Create a Supabase project. In the SQL editor, run `supabase/migrations/20261128000000_name_draw.sql` (or `supabase db push` with the CLI).
-2. In Vercel, import this repo and add the environment variables from `.env.example` (Supabase > Project settings > API). Keep the service role key server-only.
+2. In Vercel, import this repo and add the environment variables from `.env.example` (Supabase > Project settings > API). Keep the secret key (`sb_secret_…`) server-only. No publishable key is needed, because the browser never talks to Supabase directly.
 3. Deploy.
 
 ## Development
