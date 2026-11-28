@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePreview } from "./preview.ts";
+import { parsePreview, titleFromUrl } from "./preview.ts";
 
 const base = new URL("https://www.bol.com/be/nl/p/lamp/123/");
 
@@ -26,4 +26,13 @@ test("falls back to JSON-LD price and <title>", () => {
 
 test("empty page gives nothing useful", () => {
   assert.deepEqual(parsePreview("<html></html>", base), { title: undefined, image: undefined, price: undefined });
+});
+
+test("titleFromUrl reads product slugs", () => {
+  assert.equal(
+    titleFromUrl("https://www.bol.com/nl/nl/p/lego-architecture-notre-dame-van-parijs-21061/9300000173010318/?referrer=socialshare_pdp_www"),
+    "lego architecture notre dame van parijs 21061",
+  );
+  assert.equal(titleFromUrl("https://www.amazon.com.be/-/en/Cosy-Reading-Lamp/dp/B0ABC12345"), "Cosy Reading Lamp");
+  assert.equal(titleFromUrl("https://example.com/"), undefined);
 });

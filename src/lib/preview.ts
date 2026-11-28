@@ -102,6 +102,24 @@ export async function fetchPreview(rawUrl: string): Promise<LinkPreview> {
   }
 }
 
+/**
+ * A readable name from a product URL's slug, for when the shop doesn't let us
+ * read the page: ".../p/lego-architecture-notre-dame-21061/9300000173010318/"
+ * gives "lego architecture notre dame 21061".
+ */
+export function titleFromUrl(rawUrl: string): string | undefined {
+  try {
+    const parts = new URL(rawUrl).pathname.split("/").map((p) => decodeURIComponent(p));
+    const slug = parts
+      .filter((p) => /[a-z]/i.test(p) && p.includes("-") && !/\.(html?|php|aspx?)$/i.test(p))
+      .sort((a, b) => b.length - a.length)[0];
+    if (!slug || slug.length < 6) return undefined;
+    return slug.replace(/[-_]+/g, " ").trim().slice(0, 200);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Pulls title, image and price out of a product page's HTML. */
 export function parsePreview(html: string, url: URL): LinkPreview {
   {
