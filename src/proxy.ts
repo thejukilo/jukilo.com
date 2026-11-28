@@ -18,6 +18,19 @@ function pickLang(request: NextRequest): Lang {
  */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const host = request.headers.get("host")?.split(":")[0];
+
+  // Per-deployment *.vercel.app addresses ask visitors to log in to Vercel.
+  // Send anyone who lands on one to the public production address instead.
+  const production = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (
+    process.env.VERCEL_ENV === "production" &&
+    production &&
+    host?.endsWith(".vercel.app") &&
+    host !== production
+  ) {
+    return NextResponse.redirect(new URL(`${pathname}${search}`, `https://${production}`), 308);
+  }
 
   const prefixed = pathname.match(/^\/(en|nl)(\/.*)?$/);
   if (prefixed) {
@@ -29,7 +42,6 @@ export async function proxy(request: NextRequest) {
   }
 
   const lang = pickLang(request);
-  const host = request.headers.get("host")?.split(":")[0];
   const path = host === DRAW_HOST && pathname === "/" ? "/draw" : pathname;
   const target = new URL(`/${lang}${path === "/" ? "" : path}${search}`, request.url);
 
