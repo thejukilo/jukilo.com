@@ -6,7 +6,7 @@ import { db, isConfigured } from "@/lib/supabase";
 import { runDraw } from "@/lib/draws";
 import { currentUser } from "@/lib/auth";
 import { signInOrCreate } from "@/lib/accounts";
-import { fetchPreview, titleFromUrl, type LinkPreview } from "@/lib/preview";
+import { fetchPreview, type LinkPreview } from "@/lib/preview";
 import { bolPreview } from "@/lib/bol";
 import { ImpossibleDrawError } from "@/lib/draw";
 import { validateDraw } from "@/lib/parse";
@@ -278,16 +278,66 @@ async function participantForReveal(revealToken: string) {
   return data;
 }
 
+const PHOTO_BUCKET = "wish-photos";
+const PHOTO_MAX_BYTES = 1_500_000;
+
+/** "www.hm.com/broek" → "https://www.hm.com/broek". Null when it isn't a web address. */
+function normalizeUrl(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    if (!u.hostname.includes(".")) return null;
+    return u.toString().slice(0, 2000);
+  } catch {
+    return null;
+  }
+}
+
+/** Stores a wish photo (shrunk to a JPEG in the browser) and returns its public address. */
+async function savePhoto(file: Blob, path: string): Promise<string | null> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // JPEG, PNG or WebP only, checked by their first bytes rather than the name.
+  const type =
+    bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg"
+    : bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png"
+    : bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50 ? "image/webp"
+    : null;
+  if (!type) return null;
+  const storage = db().storage;
+  const upload = () => storage.from(PHOTO_BUCKET).upload(path, bytes, { contentType: type, upsert: false });
+  let { error } = await upload();
+  if (error && /not.?found/i.test(error.message)) {
+    // The very first photo: make the public bucket, then try again.
+    const made = await storage.createBucket(PHOTO_BUCKET, {
+      public: true,
+      fileSizeLimit: PHOTO_MAX_BYTES,
+      allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+    });
+    if (made.error) console.error("savePhoto: createBucket failed", made.error);
+    ({ error } = await upload());
+  }
+  if (error) {
+    console.error("savePhoto: upload failed", error);
+    return null;
+  }
+  return storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/** A wish: what (required), a link (optional) and a photo (optional). */
 export async function addWish(revealToken: string, prev: WishState, form: FormData): Promise<WishState> {
   const t = await requestDict();
   const me = await participantForReveal(revealToken);
   if (!me) return { error: t.errors.linkGone };
 
-  const raw = String(form.get("wish") ?? "").trim();
-  if (!raw) return { error: t.errors.typeIdea };
-  const urlMatch = raw.match(/https?:\/\/\S+/i);
-  const url = urlMatch?.[0].slice(0, 2000) ?? null;
-  const text = (raw.replace(url ?? "", "").trim() || "").slice(0, 200);
+  const text = String(form.get("wish") ?? "").trim().replace(/\s+/g, " ").slice(0, 200);
+  if (!text) return { error: t.errors.typeIdea };
+  const rawUrl = String(form.get("url") ?? "").trim();
+  const url = normalizeUrl(rawUrl);
+  if (rawUrl && !url) return { error: t.errors.badLink };
+  const photo = form.get("photo");
+  const hasPhoto = photo instanceof Blob && photo.size > 0;
+  if (hasPhoto && photo.size > PHOTO_MAX_BYTES) return { error: t.errors.photoBig };
 
   // Count with a normal select: a HEAD count request returns no error details,
   // so a missing table couldn't be told apart from other problems.
@@ -302,28 +352,23 @@ export async function addWish(revealToken: string, prev: WishState, form: FormDa
   }
   if (existing.length >= 12) return { error: t.errors.wishesFull };
 
-  // A preview is a bonus: if the shop blocks us or is slow, save the plain link.
-  const preview: LinkPreview = url ? ((await bolPreview(url)) ?? (await fetchPreview(url))) : {};
-  const fallbackText = url ? t.wishes.shopProduct(shopName(preview.finalUrl ?? url)) : "";
-  const row = {
-    draw_id: me.draw_id,
-    participant_id: me.id,
-    text:
-      text ||
-      preview.title?.slice(0, 200) ||
-      (preview.finalUrl && titleFromUrl(preview.finalUrl)) ||
-      (url && titleFromUrl(url)) ||
-      fallbackText,
-    url,
-  };
+  let image: string | null = null;
+  if (hasPhoto) {
+    image = await savePhoto(photo, `${me.draw_id}/${me.id}/${newToken().slice(0, 12)}.jpg`);
+    if (!image) return { error: t.errors.photoFailed };
+  }
+  // Without a photo, a link can still bring a picture and price (a bonus; shops often block it).
+  const preview: LinkPreview = url && !image ? ((await bolPreview(url)) ?? (await fetchPreview(url))) : {};
+
+  const row = { draw_id: me.draw_id, participant_id: me.id, text, url };
   let { error } = await db().from("wishes").insert({
     ...row,
     title: preview.title?.slice(0, 300) ?? null,
-    image_url: preview.image?.slice(0, 2000) ?? null,
+    image_url: image ?? preview.image?.slice(0, 2000) ?? null,
     price: preview.price?.slice(0, 40) ?? null,
   });
   if (error) {
-    console.error("addWish: insert with preview failed, retrying plain", error);
+    console.error("addWish: insert with extras failed, retrying plain", error);
     ({ error } = await db().from("wishes").insert(row));
   }
   if (error) {
@@ -334,21 +379,23 @@ export async function addWish(revealToken: string, prev: WishState, form: FormDa
   return { ok: (prev.ok ?? 0) + 1 };
 }
 
-/** "www.amazon.com.be" or "amzn.eu" gives "amazon"; "bol.com" gives "bol.com". */
-function shopName(url: string): string {
-  try {
-    const host = new URL(url).hostname.replace(/^www\./, "");
-    if (/(^|\.)(amazon|amzn)\./.test(host)) return "amazon";
-    return host.slice(0, 60);
-  } catch {
-    return "shop";
-  }
-}
-
 export async function removeWish(revealToken: string, wishId: string) {
   const me = await participantForReveal(revealToken);
   if (!me) return;
-  await db().from("wishes").delete().eq("id", wishId).eq("participant_id", me.id);
+  const { data: gone } = await db()
+    .from("wishes")
+    .delete()
+    .eq("id", wishId)
+    .eq("participant_id", me.id)
+    .select("image_url")
+    .returns<{ image_url: string | null }[]>();
+  // Our own uploaded photo goes too; shop pictures aren't ours to delete.
+  const marker = `/object/public/${PHOTO_BUCKET}/`;
+  const paths = (gone ?? [])
+    .map((w) => w.image_url)
+    .filter((u): u is string => !!u && u.includes(marker))
+    .map((u) => decodeURIComponent(u.split(marker)[1]));
+  if (paths.length) await db().storage.from(PHOTO_BUCKET).remove(paths);
   revalidate(`/draw/r/${revealToken}`);
 }
 
