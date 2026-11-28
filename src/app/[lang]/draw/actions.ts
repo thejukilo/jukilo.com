@@ -1,0 +1,282 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { db, isConfigured } from "@/lib/supabase";
+import { runDraw } from "@/lib/draws";
+import { currentUser } from "@/lib/auth";
+import { fetchPreview } from "@/lib/preview";
+import { ImpossibleDrawError } from "@/lib/draw";
+import { validateDraw } from "@/lib/parse";
+import { isTokenShape, newToken } from "@/lib/tokens";
+import { LANGS } from "@/lib/i18n";
+import { requestDict } from "@/lib/lang-server";
+
+/** Pages live under /[lang]/…, so refresh both languages. */
+function revalidate(path: string) {
+  for (const lang of LANGS) revalidatePath(`/${lang}${path}`);
+}
+
+export type CreateState = { error?: string; values?: Record<string, string> };
+
+const FIELDS = ["title", "budget", "event_date", "names", "exclusions", "message"] as const;
+
+function field(form: FormData, name: string, max: number): string {
+  return String(form.get(name) ?? "").trim().slice(0, max);
+}
+
+export async function createDraw(_prev: CreateState, form: FormData): Promise<CreateState> {
+  // Send the typed values back with any error so the form keeps them.
+  const values = Object.fromEntries(FIELDS.map((f) => [f, String(form.get(f) ?? "")]));
+  const result = await create(form);
+  return { ...result, values };
+}
+
+async function create(form: FormData): Promise<CreateState> {
+  const t = await requestDict();
+  if (!isConfigured()) return { error: t.errors.notConnected };
+  const title = field(form, "title", 120);
+  const budget = field(form, "budget", 60) || null;
+  const eventDate = field(form, "event_date", 10) || null;
+  const message = field(form, "message", 1000) || null;
+  if (!title) return { error: t.errors.giveName };
+  if (eventDate && !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return { error: t.errors.checkDate };
+
+  const parsed = validateDraw(String(form.get("names") ?? ""), String(form.get("exclusions") ?? ""), t.parse);
+  if (typeof parsed === "string") return { error: parsed };
+
+  const adminToken = newToken();
+  const user = await currentUser();
+  const { data: draw, error } = await db()
+    .from("draws")
+    .insert({
+      title,
+      budget,
+      event_date: eventDate,
+      message,
+      admin_token: adminToken,
+      // Only set when signed in, so drawing works before the accounts migration runs.
+      ...(user ? { owner_id: user.id } : {}),
+    })
+    .select("id")
+    .single<{ id: string }>();
+  if (error) throw error;
+
+  try {
+    const { data: people, error: pErr } = await db()
+      .from("participants")
+      .insert(parsed.names.map((name) => ({ draw_id: draw.id, name, reveal_token: newToken() })))
+      .select("id, name")
+      .returns<{ id: string; name: string }[]>();
+    if (pErr) throw pErr;
+
+    const idByName = new Map(people.map((p) => [p.name, p.id]));
+    const rows = new Map<string, { draw_id: string; giver_id: string; receiver_id: string }>();
+    for (const [a, b] of parsed.pairs) {
+      for (const [g, r] of [[a, b], [b, a]]) {
+        const giver_id = idByName.get(g)!;
+        const receiver_id = idByName.get(r)!;
+        rows.set(`${giver_id}:${receiver_id}`, { draw_id: draw.id, giver_id, receiver_id });
+      }
+    }
+    if (rows.size) {
+      const { error: eErr } = await db().from("exclusions").insert([...rows.values()]);
+      if (eErr) throw eErr;
+    }
+
+    await runDraw(draw.id);
+  } catch (err) {
+    await db().from("draws").delete().eq("id", draw.id);
+    if (err instanceof ImpossibleDrawError) return { error: t.errors.impossible };
+    throw err;
+  }
+
+  redirect(`/draw/manage/${adminToken}`);
+}
+
+export async function redraw(adminToken: string) {
+  if (!isTokenShape(adminToken)) return;
+  const { data: draw, error } = await db()
+    .from("draws")
+    .select("id")
+    .eq("admin_token", adminToken)
+    .maybeSingle<{ id: string }>();
+  if (error) throw error;
+  if (!draw) return;
+  await runDraw(draw.id);
+  revalidate(`/draw/manage/${adminToken}`);
+}
+
+/** Called when a participant taps "reveal", so link previews don't count as a view. */
+export async function markViewed(revealToken: string) {
+  if (!isTokenShape(revealToken)) return;
+  await db()
+    .from("participants")
+    .update({ viewed_at: new Date().toISOString() })
+    .eq("reveal_token", revealToken)
+    .is("viewed_at", null);
+}
+
+async function drawIdForAdmin(adminToken: string): Promise<string | null> {
+  if (!isTokenShape(adminToken)) return null;
+  const { data, error } = await db()
+    .from("draws")
+    .select("id")
+    .eq("admin_token", adminToken)
+    .maybeSingle<{ id: string }>();
+  if (error) throw error;
+  return data?.id ?? null;
+}
+
+/**
+ * Edit a draw. Details change in place. If the people or the no-match pairs
+ * change, names are drawn again; people who stay keep their links.
+ */
+export async function updateDraw(
+  adminToken: string,
+  _prev: CreateState,
+  form: FormData,
+): Promise<CreateState> {
+  const values = Object.fromEntries(FIELDS.map((f) => [f, String(form.get(f) ?? "")]));
+  const t = await requestDict();
+  const drawId = await drawIdForAdmin(adminToken);
+  if (!drawId) return { error: t.errors.drawGone, values };
+
+  const title = field(form, "title", 120);
+  const eventDate = field(form, "event_date", 10) || null;
+  if (!title) return { error: t.errors.giveName, values };
+  if (eventDate && !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return { error: t.errors.checkDate, values };
+  const parsed = validateDraw(values.names, values.exclusions, t.parse);
+  if (typeof parsed === "string") return { error: parsed, values };
+
+  const [{ data: people, error: pErr }, { data: excl, error: eErr }] = await Promise.all([
+    db().from("participants").select("id, name").eq("draw_id", drawId).returns<{ id: string; name: string }[]>(),
+    db().from("exclusions").select("giver_id, receiver_id").eq("draw_id", drawId),
+  ]);
+  if (pErr) throw pErr;
+  if (eErr) throw eErr;
+
+  // Match people case-insensitively so fixing "anna" to "Anna" keeps the link.
+  const existing = new Map(people.map((p) => [p.name.toLocaleLowerCase(), p]));
+  const wanted = new Set(parsed.names.map((n) => n.toLocaleLowerCase()));
+  const removed = people.filter((p) => !wanted.has(p.name.toLocaleLowerCase()));
+  const added = parsed.names.filter((n) => !existing.has(n.toLocaleLowerCase()));
+  const renamed = parsed.names
+    .map((n) => ({ n, p: existing.get(n.toLocaleLowerCase()) }))
+    .filter((x) => x.p && x.p.name !== x.n);
+
+  const { error: dErr } = await db()
+    .from("draws")
+    .update({ title, budget: field(form, "budget", 60) || null, event_date: eventDate, message: field(form, "message", 1000) || null })
+    .eq("id", drawId);
+  if (dErr) throw dErr;
+
+  for (const { n, p } of renamed) {
+    const { error } = await db().from("participants").update({ name: n }).eq("id", p!.id);
+    if (error) throw error;
+  }
+  if (removed.length) {
+    const { error } = await db().from("participants").delete().in("id", removed.map((p) => p.id));
+    if (error) throw error;
+  }
+  let current = people.filter((p) => wanted.has(p.name.toLocaleLowerCase()));
+  if (added.length) {
+    const { data, error } = await db()
+      .from("participants")
+      .insert(added.map((name) => ({ draw_id: drawId, name, reveal_token: newToken() })))
+      .select("id, name")
+      .returns<{ id: string; name: string }[]>();
+    if (error) throw error;
+    current = current.concat(data);
+  }
+
+  const idByName = new Map(current.map((p) => [p.name.toLocaleLowerCase(), p.id]));
+  const rows = new Map<string, { draw_id: string; giver_id: string; receiver_id: string }>();
+  for (const [a, b] of parsed.pairs) {
+    for (const [g, r] of [[a, b], [b, a]]) {
+      const giver_id = idByName.get(g.toLocaleLowerCase())!;
+      const receiver_id = idByName.get(r.toLocaleLowerCase())!;
+      rows.set(`${giver_id}:${receiver_id}`, { draw_id: drawId, giver_id, receiver_id });
+    }
+  }
+  const before = new Set((excl ?? []).map((e) => `${e.giver_id}:${e.receiver_id}`));
+  const pairsChanged = before.size !== rows.size || [...rows.keys()].some((k) => !before.has(k));
+  const peopleChanged = removed.length > 0 || added.length > 0;
+
+  if (pairsChanged) {
+    const { error: delErr } = await db().from("exclusions").delete().eq("draw_id", drawId);
+    if (delErr) throw delErr;
+    if (rows.size) {
+      const { error } = await db().from("exclusions").insert([...rows.values()]);
+      if (error) throw error;
+    }
+  }
+
+  if (peopleChanged || pairsChanged) {
+    try {
+      await runDraw(drawId);
+    } catch (err) {
+      if (err instanceof ImpossibleDrawError) return { error: t.errors.impossible, values };
+      throw err;
+    }
+  }
+
+  revalidate(`/draw/manage/${adminToken}`);
+  redirect(`/draw/manage/${adminToken}?saved=${peopleChanged || pairsChanged ? "redrawn" : "1"}`);
+}
+
+export type WishState = { error?: string; ok?: number };
+
+async function participantForReveal(revealToken: string) {
+  if (!isTokenShape(revealToken)) return null;
+  const { data, error } = await db()
+    .from("participants")
+    .select("id, draw_id")
+    .eq("reveal_token", revealToken)
+    .maybeSingle<{ id: string; draw_id: string }>();
+  if (error) throw error;
+  return data;
+}
+
+export async function addWish(revealToken: string, prev: WishState, form: FormData): Promise<WishState> {
+  const t = await requestDict();
+  const me = await participantForReveal(revealToken);
+  if (!me) return { error: t.errors.linkGone };
+
+  const raw = String(form.get("wish") ?? "").trim();
+  if (!raw) return { error: t.errors.typeIdea };
+  const urlMatch = raw.match(/https?:\/\/\S+/i);
+  const url = urlMatch?.[0].slice(0, 2000) ?? null;
+  const text = (raw.replace(url ?? "", "").trim() || "").slice(0, 200);
+
+  const { count, error: cErr } = await db()
+    .from("wishes")
+    .select("*", { count: "exact", head: true })
+    .eq("participant_id", me.id);
+  if (cErr?.code === "PGRST205" || cErr?.code === "42P01") {
+    return { error: t.errors.wishesOff };
+  }
+  if (cErr) throw cErr;
+  if ((count ?? 0) >= 12) return { error: t.errors.wishesFull };
+
+  const preview = url ? await fetchPreview(url) : {};
+  const { error } = await db().from("wishes").insert({
+    draw_id: me.draw_id,
+    participant_id: me.id,
+    text: text || preview.title?.slice(0, 200) || new URL(url!).hostname.replace(/^www\./, ""),
+    url,
+    title: preview.title ?? null,
+    image_url: preview.image ?? null,
+    price: preview.price ?? null,
+  });
+  if (error) throw error;
+  revalidate(`/draw/r/${revealToken}`);
+  return { ok: (prev.ok ?? 0) + 1 };
+}
+
+export async function removeWish(revealToken: string, wishId: string) {
+  const me = await participantForReveal(revealToken);
+  if (!me) return;
+  await db().from("wishes").delete().eq("id", wishId).eq("participant_id", me.id);
+  revalidate(`/draw/r/${revealToken}`);
+}
