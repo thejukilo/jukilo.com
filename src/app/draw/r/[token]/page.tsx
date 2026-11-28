@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getReveal } from "@/lib/draws";
-import { markViewed } from "../../actions";
+import { addWish, markViewed, removeWish } from "../../actions";
+import { MyWishes } from "./wishes";
 import { Reveal } from "./reveal";
 
 // Always rendered per request: the page reads private data for this token.
@@ -21,7 +22,7 @@ export default async function RevealPage(props: PageProps<"/draw/r/[token]">) {
   const { token } = await props.params;
   const data = await getReveal(token);
   if (!data) notFound();
-  const { draw, name, receiver } = data;
+  const { draw, name, receiver, myWishes, receiverWishes } = data;
 
   return (
     <div className="bg-zap">
@@ -29,7 +30,7 @@ export default async function RevealPage(props: PageProps<"/draw/r/[token]">) {
         <p className="chip bg-paper">{draw.title}</p>
         <h1 className="display mt-6 text-7xl">hi {name}!</h1>
         {receiver ? (
-          <Reveal receiver={receiver} onReveal={markViewed.bind(null, token)} />
+          <Reveal receiver={receiver} wishes={receiverWishes} onReveal={markViewed.bind(null, token)} />
         ) : (
           <p className="mt-8">the names haven&apos;t been drawn yet. check back soon.</p>
         )}
@@ -54,6 +55,11 @@ export default async function RevealPage(props: PageProps<"/draw/r/[token]">) {
             {draw.message}
           </p>
         )}
+        <MyWishes
+          wishes={myWishes}
+          add={addWish.bind(null, token)}
+          remove={removeWish.bind(null, token)}
+        />
       </div>
     </div>
   );

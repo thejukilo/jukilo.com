@@ -11,7 +11,7 @@ function Wordmark() {
   return (
     <Link href="/draw" className="group flex items-baseline gap-1.5" aria-label="jukilo draw, home">
       <span className="display text-3xl transition-transform group-hover:-rotate-3">draw</span>
-      <span className="text-xs">by jukilo</span>
+      <span className="hidden text-xs sm:inline">by jukilo</span>
     </Link>
   );
 }
@@ -22,9 +22,14 @@ export default function DrawLayout({ children }: { children: React.ReactNode }) 
       <header className="relative z-20 border-b-2 border-ink bg-paper">
         <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <Wordmark />
-          <Link href="/draw/new" className="pill-ghost">
-            start a draw
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href="/draw/mine" className="whitespace-nowrap px-2 py-2 text-sm font-bold underline-offset-4 hover:underline">
+              my draws
+            </Link>
+            <Link href="/draw/new" className="pill-ghost whitespace-nowrap">
+              start a draw
+            </Link>
+          </div>
         </nav>
       </header>
       <main className="flex-1">{children}</main>

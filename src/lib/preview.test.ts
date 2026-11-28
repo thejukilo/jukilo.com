@@ -1,0 +1,29 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parsePreview } from "./preview.ts";
+
+const base = new URL("https://www.bol.com/be/nl/p/lamp/123/");
+
+test("reads open graph tags", () => {
+  const html = `<html><head>
+    <meta property="og:title" content="Leeslamp &amp; Co">
+    <meta property="og:image" content="/img/lamp.jpg">
+    <meta property="product:price:amount" content="24.99">
+    <meta property="product:price:currency" content="EUR">
+  </head></html>`;
+  assert.deepEqual(parsePreview(html, base), {
+    title: "Leeslamp & Co",
+    image: "https://www.bol.com/img/lamp.jpg",
+    price: "€24,99",
+  });
+});
+
+test("falls back to JSON-LD price and <title>", () => {
+  const html = `<title>Board game</title>
+    <script type="application/ld+json">{"@type":"Product","offers":{"@type":"Offer","price":"39.5","priceCurrency":"CHF"}}</script>`;
+  assert.deepEqual(parsePreview(html, base), { title: "Board game", image: undefined, price: "CHF 39,50" });
+});
+
+test("empty page gives nothing useful", () => {
+  assert.deepEqual(parsePreview("<html></html>", base), { title: undefined, image: undefined, price: undefined });
+});

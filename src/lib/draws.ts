@@ -12,6 +12,17 @@ export type Draw = {
   drawn_at: string | null;
 };
 
+export type Wish = {
+  id: string;
+  text: string;
+  url: string | null;
+  title: string | null;
+  image_url: string | null;
+  price: string | null;
+};
+
+const WISH_COLUMNS = "id, text, url, title, image_url, price";
+
 export type ManagedParticipant = {
   id: string;
   name: string;
@@ -60,19 +71,27 @@ export async function getReveal(revealToken: string) {
   if (error) throw error;
   if (!me) return null;
 
-  const [{ data: draw, error: dErr }, { data: pick, error: aErr }] = await Promise.all([
+  const [{ data: draw, error: dErr }, { data: pick, error: aErr }, myWishes] = await Promise.all([
     db().from("draws").select(DRAW_COLUMNS).eq("id", me.draw_id).single<Draw>(),
     db()
       .from("assignments")
-      .select("receiver:participants!assignments_receiver_id_fkey(name)")
+      .select("receiver:participants!assignments_receiver_id_fkey(id, name)")
       .eq("draw_id", me.draw_id)
       .eq("giver_id", me.id)
-      .maybeSingle<{ receiver: { name: string } }>(),
+      .maybeSingle<{ receiver: { id: string; name: string } }>(),
+    wishesOf(me.id),
   ]);
   if (dErr) throw dErr;
   if (aErr) throw aErr;
+  const receiverWishes = pick ? await wishesOf(pick.receiver.id) : [];
 
-  return { draw, name: me.name, receiver: pick?.receiver.name ?? null };
+  return {
+    draw,
+    name: me.name,
+    receiver: pick?.receiver.name ?? null,
+    myWishes,
+    receiverWishes,
+  };
 }
 
 /** Run (or re-run) the draw and store the result. */
@@ -94,4 +113,49 @@ export async function runDraw(drawId: string) {
     p_pairs: pairs,
   });
   if (error) throw error;
+}
+
+export async function wishesOf(participantId: string): Promise<Wish[]> {
+  const { data, error } = await db()
+    .from("wishes")
+    .select(WISH_COLUMNS)
+    .eq("participant_id", participantId)
+    .order("created_at")
+    .returns<Wish[]>();
+  // Missing table (accounts migration not run yet): show no wishes instead of failing.
+  if (error?.code === "PGRST205" || error?.code === "42P01") return [];
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function getDrawsForOwner(ownerId: string) {
+  const { data, error } = await db()
+    .from("draws")
+    .select("id, title, event_date, admin_token, created_at, participants(count)")
+    .eq("owner_id", ownerId)
+    .order("created_at", { ascending: false })
+    .returns<
+      { id: string; title: string; event_date: string | null; admin_token: string; participants: { count: number }[] }[]
+    >();
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Exclusions as unique two-way pairs of names, for the edit form. */
+export async function getExclusionPairs(drawId: string): Promise<[string, string][]> {
+  const { data, error } = await db()
+    .from("exclusions")
+    .select("giver:participants!exclusions_giver_id_fkey(name), receiver:participants!exclusions_receiver_id_fkey(name)")
+    .eq("draw_id", drawId)
+    .returns<{ giver: { name: string }; receiver: { name: string } }[]>();
+  if (error) throw error;
+  const seen = new Set<string>();
+  const pairs: [string, string][] = [];
+  for (const e of data ?? []) {
+    const [a, b] = [e.giver.name, e.receiver.name].sort();
+    if (seen.has(`${a}\u0000${b}`)) continue;
+    seen.add(`${a}\u0000${b}`);
+    pairs.push([a, b]);
+  }
+  return pairs;
 }

@@ -1,13 +1,17 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
+import type { Wish } from "@/lib/draws";
 import { GiftSticker, Snowflake } from "../../stickers";
+import { WishCard } from "./wishes";
 
 export function Reveal({
   receiver,
+  wishes,
   onReveal,
 }: {
   receiver: string;
+  wishes: Wish[];
   onReveal: () => Promise<void>;
 }) {
   const [shown, setShown] = useState(false);
@@ -46,6 +50,20 @@ export function Reveal({
           {receiver}
         </p>
         <p className="mt-6 text-xs">keep it quiet. this link works as often as you need it.</p>
+      </div>
+      <div className="mt-8 text-left">
+        <h2 className="display text-center text-3xl">{receiver}&apos;s wish list</h2>
+        {wishes.length ? (
+          <ul className="mt-4 space-y-3">
+            {wishes.map((w) => (
+              <WishCard key={w.id} wish={w} />
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-center text-sm">
+            nothing yet. ideas show up here as soon as {receiver} adds some, so check back.
+          </p>
+        )}
       </div>
     </div>
   );
