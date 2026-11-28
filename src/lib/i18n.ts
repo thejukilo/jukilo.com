@@ -193,11 +193,12 @@ const en = {
   },
   wishes: {
     title: "your wish list",
-    body: "help whoever drew you. type an idea, or paste a link from bol.com, amazon or any shop and we'll grab the picture and price.",
+    body: "help whoever drew you. type an idea, or paste a link from bol.com, amazon or any shop. we'll add the name, and the picture when the shop lets us.",
     placeholder: "a cosy reading lamp, or paste a link",
     fetching: "fetching…",
     add: "add to my list",
     remove: (text: string) => `remove ${text}`,
+    shopProduct: (shop: string) => `${shop} product`,
   },
   auth: {
     email: "email",
@@ -439,11 +440,12 @@ const nl: Dict = {
   },
   wishes: {
     title: "jouw verlanglijstje",
-    body: "help wie jou getrokken heeft. typ een idee, of plak een link van bol.com, amazon of eender welke winkel en wij halen de foto en de prijs erbij.",
+    body: "help wie jou getrokken heeft. typ een idee, of plak een link van bol.com, amazon of eender welke winkel. wij zetten de naam erbij, en de foto als de winkel dat toelaat.",
     placeholder: "een gezellige leeslamp, of plak een link",
     fetching: "even ophalen…",
     add: "zet op mijn lijstje",
     remove: (text) => `${text} verwijderen`,
+    shopProduct: (shop) => `${shop}-product`,
   },
   auth: {
     email: "e-mail",

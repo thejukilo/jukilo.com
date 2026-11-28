@@ -1,7 +1,15 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
-export type LinkPreview = { title?: string; image?: string; price?: string };
+export type LinkPreview = { title?: string; image?: string; price?: string; finalUrl?: string };
+
+/** Titles of shop error, bot-check and "busy" pages, which must never become a wish name. */
+const BLOCK_TITLE =
+  /server busy|robot check|captcha|access denied|attention required|just a moment|are you a (human|robot)|unusual traffic|page not found|not found|forbidden|service unavailable|too many requests|toegang geweigerd|^\s*(error|oops)\b|\b(403|404|429|500|502|503)\b/i;
+
+export function isBlockedTitle(title: string | undefined): boolean {
+  return !!title && BLOCK_TITLE.test(title);
+}
 
 /** Blocks requests to private, loopback and link-local addresses (SSRF guard). */
 function isPrivate(ip: string): boolean {
@@ -95,8 +103,14 @@ export async function fetchPreview(rawUrl: string): Promise<LinkPreview> {
       }
       break;
     }
-    if (!res?.ok || !res.headers.get("content-type")?.includes("text/html")) return {};
-    return parsePreview((await res.text()).slice(0, 1_500_000), url);
+    // Even when the shop blocks the page, the address we were sent to
+    // (for example amzn.eu short link -> full amazon URL) can name the product.
+    const finalUrl = url.toString();
+    if (res?.status !== 200 || !res.headers.get("content-type")?.includes("text/html")) return { finalUrl };
+    const preview = parsePreview((await res.text()).slice(0, 1_500_000), url);
+    // A bot-check or error page: its title and picture are not the product's.
+    if (isBlockedTitle(preview.title)) return { finalUrl };
+    return { ...preview, finalUrl };
   } catch {
     return {};
   }
