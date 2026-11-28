@@ -6,7 +6,7 @@ import type { GroupPerson } from "@/lib/group";
 import type { PickState } from "../actions";
 import { useT } from "../../../lang";
 
-type Act = (id: string, prev: PickState, form: FormData) => Promise<PickState>;
+type Pick = (id: string) => Promise<PickState>;
 
 const colors = ["bg-bubblegum", "bg-lime", "bg-pool", "bg-paper", "bg-grape text-paper", "bg-tomato text-paper"];
 
@@ -14,19 +14,17 @@ export function GroupPicker({
   people,
   onThisPhone,
   pick,
-  open,
 }: {
   people: GroupPerson[];
   onThisPhone: { name: string; token: string }[];
-  pick: Act;
-  open: Act;
+  pick: Pick;
 }) {
   const g = useT().group;
   const [chosen, setChosen] = useState<GroupPerson | null>(null);
 
   if (chosen) {
     return chosen.claimed ? (
-      <TakenPanel key={chosen.id} person={chosen} action={open.bind(null, chosen.id)} onBack={() => setChosen(null)} />
+      <TakenPanel key={chosen.id} person={chosen} onBack={() => setChosen(null)} />
     ) : (
       <ConfirmPanel key={chosen.id} person={chosen} action={pick.bind(null, chosen.id)} onBack={() => setChosen(null)} />
     );
@@ -67,25 +65,6 @@ export function GroupPicker({
   );
 }
 
-function PinField({ label, hint, required }: { label: string; hint?: string; required?: boolean }) {
-  return (
-    <label className="mt-6 block text-left">
-      <span className="draw-label">{label}</span>
-      <input
-        name="pin"
-        inputMode="numeric"
-        pattern="[0-9]{4}"
-        maxLength={4}
-        autoComplete="off"
-        required={required}
-        placeholder="• • • •"
-        className="draw-field mt-2 text-center font-mono text-3xl tracking-[0.5em]"
-      />
-      {hint && <span className="mt-2 block text-xs leading-relaxed">{hint}</span>}
-    </label>
-  );
-}
-
 function Panel({ title, children, onBack }: { title: string; children: React.ReactNode; onBack: () => void }) {
   const g = useT().group;
   return (
@@ -113,7 +92,7 @@ function ConfirmPanel({
   onBack,
 }: {
   person: GroupPerson;
-  action: (prev: PickState, form: FormData) => Promise<PickState>;
+  action: () => Promise<PickState>;
   onBack: () => void;
 }) {
   const g = useT().group;
@@ -122,7 +101,6 @@ function ConfirmPanel({
     <Panel title={g.confirmTitle(person.name)} onBack={onBack}>
       <p className="mt-3 text-sm leading-relaxed">{g.confirmBody}</p>
       <form action={formAction}>
-        <PinField label={g.pinLabel} hint={g.pinHint} />
         <ErrorNote error={state.error} />
         <button disabled={pending} className="pill mt-6 w-full py-4 text-lg">
           {pending ? g.opening : g.yes}
@@ -132,34 +110,11 @@ function ConfirmPanel({
   );
 }
 
-function TakenPanel({
-  person,
-  action,
-  onBack,
-}: {
-  person: GroupPerson;
-  action: (prev: PickState, form: FormData) => Promise<PickState>;
-  onBack: () => void;
-}) {
-  const t = useT();
-  const g = t.group;
-  const [state, formAction, pending] = useActionState(action, {});
+function TakenPanel({ person, onBack }: { person: GroupPerson; onBack: () => void }) {
+  const g = useT().group;
   return (
     <Panel title={g.takenTitle(person.name)} onBack={onBack}>
-      {person.locked ? (
-        <p className="mt-3 text-sm leading-relaxed">{t.errors.pinLocked}</p>
-      ) : person.hasPin ? (
-        <form action={formAction}>
-          <p className="mt-3 text-sm leading-relaxed">{g.takenBody}</p>
-          <PinField label={g.pin} required />
-          <ErrorNote error={state.error} />
-          <button disabled={pending} className="pill mt-6 w-full py-4 text-lg">
-            {pending ? g.opening : g.takenOpen}
-          </button>
-        </form>
-      ) : (
-        <p className="mt-3 text-sm leading-relaxed">{g.takenNoPin}</p>
-      )}
+      <p className="mt-3 text-sm leading-relaxed">{g.takenBody}</p>
       <p className="mt-5 rounded-2xl bg-zap p-3 text-sm leading-relaxed">{g.takenWrong}</p>
     </Panel>
   );

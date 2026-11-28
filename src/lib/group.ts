@@ -1,18 +1,7 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "./supabase";
 import { isTokenShape, newToken } from "./tokens";
-
-export const PIN_MAX_FAILS = 5;
-
-export function isPin(value: string): boolean {
-  return /^\d{4}$/.test(value);
-}
-
-export function hashPin(participantId: string, pin: string): string {
-  return createHash("sha256").update(`jukilo-pin:${participantId}:${pin}`).digest("hex");
-}
 
 /** The draw's group link token, made on first use. Null if the migration isn't run. */
 export async function ensureGroupToken(drawId: string): Promise<string | null> {
@@ -31,7 +20,7 @@ export async function ensureGroupToken(drawId: string): Promise<string | null> {
   return again?.group_token ?? token;
 }
 
-export type GroupPerson = { id: string; name: string; claimed: boolean; hasPin: boolean; locked: boolean };
+export type GroupPerson = { id: string; name: string; claimed: boolean };
 
 export async function getGroup(groupToken: string) {
   if (!isTokenShape(groupToken)) return null;
@@ -43,11 +32,11 @@ export async function getGroup(groupToken: string) {
   if (error || !draw) return null;
   const { data: people, error: pErr } = await db()
     .from("participants")
-    .select("id, name, reveal_token, claimed_at, pin_hash, pin_fails")
+    .select("id, name, reveal_token, claimed_at")
     .eq("draw_id", draw.id)
     .order("name")
     .returns<
-      { id: string; name: string; reveal_token: string; claimed_at: string | null; pin_hash: string | null; pin_fails: number }[]
+      { id: string; name: string; reveal_token: string; claimed_at: string | null }[]
     >();
   if (pErr) throw pErr;
   const mine = new Set(await myTokens(draw.id));
@@ -58,8 +47,6 @@ export async function getGroup(groupToken: string) {
       id: p.id,
       name: p.name,
       claimed: !!p.claimed_at,
-      hasPin: !!p.pin_hash,
-      locked: p.pin_fails >= PIN_MAX_FAILS,
     })),
     // Names this phone already picked, with their personal links.
     onThisPhone: list.filter((p) => mine.has(p.reveal_token)).map((p) => ({ name: p.name, token: p.reveal_token })),
