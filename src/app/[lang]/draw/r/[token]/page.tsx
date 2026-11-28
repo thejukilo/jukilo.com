@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getReveal } from "@/lib/draws";
-import { formatShortDate } from "@/lib/i18n";
 import { metaDict, pageDict } from "@/lib/lang-server";
 import { addWish, markViewed, removeWish } from "../../actions";
 import { MyWishes } from "./wishes";
@@ -36,18 +35,12 @@ export default async function RevealPage(props: PageProps<"/[lang]/draw/r/[token
           <p className="mt-8">{t.reveal.notDrawn}</p>
         )}
         <OwnLink link={`${origin}/draw/r/${token}`} title={draw.title} />
-        {(draw.budget || draw.event_date) && (
+        {draw.budget && (
           <dl className="mt-12 flex justify-center gap-3 text-sm">
             {draw.budget && (
               <div className="rounded-2xl bg-paper px-5 py-3">
                 <dt className="text-xs opacity-60">{t.reveal.budget}</dt>
                 <dd className="font-bold">{draw.budget}</dd>
-              </div>
-            )}
-            {draw.event_date && (
-              <div className="rounded-2xl bg-paper px-5 py-3">
-                <dt className="text-xs opacity-60">{t.reveal.swapDay}</dt>
-                <dd className="font-bold">{formatShortDate(draw.event_date, t)}</dd>
               </div>
             )}
           </dl>

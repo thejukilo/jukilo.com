@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { publicOrigin } from "@/lib/origin";
 import { claimDraw, ensureRecoveryCode, getDrawForAdmin } from "@/lib/draws";
 import { authConfigured, currentUser } from "@/lib/auth";
-import { formatShortDate } from "@/lib/i18n";
 import { metaDict, pageDict } from "@/lib/lang-server";
 import { redraw, unlockName } from "../../actions";
 import { claimedIds, ensureGroupToken } from "@/lib/group";
@@ -44,7 +43,6 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
     m.people(participants.length),
     exclusionCount > 0 && m.pairs(exclusionCount),
     draw.budget,
-    draw.event_date && formatShortDate(draw.event_date, t),
   ].filter(Boolean) as string[];
 
   return (

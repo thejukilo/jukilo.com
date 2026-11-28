@@ -21,7 +21,7 @@ function revalidate(path: string) {
 
 export type CreateState = { error?: string; values?: Record<string, string> };
 
-const FIELDS = ["title", "budget", "event_date", "names", "exclusions", "message", "email"] as const;
+const FIELDS = ["title", "budget", "names", "exclusions", "message", "email"] as const;
 
 function field(form: FormData, name: string, max: number): string {
   return String(form.get(name) ?? "").trim().slice(0, max);
@@ -39,10 +39,8 @@ async function create(form: FormData): Promise<CreateState> {
   if (!isConfigured()) return { error: t.errors.notConnected };
   const title = field(form, "title", 120);
   const budget = field(form, "budget", 60) || null;
-  const eventDate = field(form, "event_date", 10) || null;
   const message = field(form, "message", 1000) || null;
   if (!title) return { error: t.errors.giveName };
-  if (eventDate && !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return { error: t.errors.checkDate };
 
   const parsed = validateDraw(String(form.get("names") ?? ""), String(form.get("exclusions") ?? ""), t.parse);
   if (typeof parsed === "string") return { error: parsed };
@@ -73,7 +71,6 @@ async function create(form: FormData): Promise<CreateState> {
     .insert({
       title,
       budget,
-      event_date: eventDate,
       message,
       admin_token: adminToken,
       // Only set when signed in, so drawing works before the accounts migration runs.
@@ -186,9 +183,7 @@ export async function updateDraw(
   if (!drawId) return { error: t.errors.drawGone, values };
 
   const title = field(form, "title", 120);
-  const eventDate = field(form, "event_date", 10) || null;
   if (!title) return { error: t.errors.giveName, values };
-  if (eventDate && !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return { error: t.errors.checkDate, values };
   const parsed = validateDraw(values.names, values.exclusions, t.parse);
   if (typeof parsed === "string") return { error: parsed, values };
 
@@ -210,7 +205,7 @@ export async function updateDraw(
 
   const { error: dErr } = await db()
     .from("draws")
-    .update({ title, budget: field(form, "budget", 60) || null, event_date: eventDate, message: field(form, "message", 1000) || null })
+    .update({ title, budget: field(form, "budget", 60) || null, message: field(form, "message", 1000) || null })
     .eq("id", drawId);
   if (dErr) throw dErr;
 

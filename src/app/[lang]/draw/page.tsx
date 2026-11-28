@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { pageDict } from "@/lib/lang-server";
-import { Badge, GiftSticker, Snowflake, Squiggle, Tag } from "./stickers";
+import { GiftSticker, Snowflake, Squiggle, Tag } from "./stickers";
 
 const occasionColors = ["bg-bubblegum", "bg-lime", "bg-pool", "bg-grape text-paper"];
 const stepStyles = [
@@ -36,11 +36,6 @@ export default async function DrawHome(props: PageProps<"/[lang]/draw">) {
           style={{ "--tilt": "8deg" } as React.CSSProperties}
         />
         <Snowflake color="#ff2fa8" className="pointer-events-none absolute bottom-24 left-10 hidden w-14 -rotate-12 md:block" />
-        <Badge
-          lines={l.badge}
-          color="#ff8ad8"
-          className="pointer-events-none absolute bottom-24 right-[18%] hidden w-28 rotate-12 lg:block"
-        />
 
         <div className="relative mx-auto max-w-4xl px-4 pb-32 pt-24 text-center sm:pb-28 sm:pt-28">
           <ul className="flex flex-wrap justify-center gap-2" aria-label={l.goodFor}>
@@ -142,10 +137,6 @@ export default async function DrawHome(props: PageProps<"/[lang]/draw">) {
                   <div>
                     <p className="opacity-60">{l.mock.budget}</p>
                     <p className="font-bold">{l.mock.budgetValue}</p>
-                  </div>
-                  <div>
-                    <p className="opacity-60">{l.mock.swapDay}</p>
-                    <p className="font-bold">{l.mock.dateValue}</p>
                   </div>
                 </div>
               </div>
