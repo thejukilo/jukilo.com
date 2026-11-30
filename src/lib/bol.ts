@@ -20,6 +20,18 @@ let cached: { token: string; expires: number } | null = null;
 let lastProblem: string | null = null;
 export const bolLastProblem = () => lastProblem;
 
+/** What bol's token says this client may do (scopes, roles), without the token itself. */
+export function bolTokenClaims(): Record<string, unknown> | null {
+  if (!cached) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(cached.token.split(".")[1], "base64url").toString()) as Record<string, unknown>;
+    const keep = ["scope", "scopes", "roles", "authorities", "aud", "client_id", "exp"];
+    return Object.fromEntries(Object.entries(claims).filter(([k]) => keep.includes(k)).map(([k, v]) => [k, k === "client_id" ? "…" : v]));
+  } catch {
+    return { unreadable: true };
+  }
+}
+
 async function token(signal: AbortSignal): Promise<string | null> {
   if (cached && cached.expires > Date.now() + 30_000) return cached.token;
   const basic = Buffer.from(`${clean(process.env.BOL_CLIENT_ID)}:${clean(process.env.BOL_CLIENT_SECRET)}`).toString("base64");
