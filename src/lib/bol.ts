@@ -13,17 +13,23 @@ export function bolConfigured(): boolean {
 }
 
 let cached: { token: string; expires: number } | null = null;
+/** The last thing that went wrong talking to bol, for /draw/bol-status. Never holds credentials. */
+let lastProblem: string | null = null;
+export const bolLastProblem = () => lastProblem;
 
 async function token(signal: AbortSignal): Promise<string | null> {
   if (cached && cached.expires > Date.now() + 30_000) return cached.token;
   const basic = Buffer.from(`${process.env.BOL_CLIENT_ID}:${process.env.BOL_CLIENT_SECRET}`).toString("base64");
+  // No hand-set content-length: fetch forbids it. An empty body sends "0" itself.
   const res = await fetch("https://login.bol.com/token?grant_type=client_credentials", {
     method: "POST",
-    headers: { authorization: `Basic ${basic}`, accept: "application/json", "content-length": "0" },
+    headers: { authorization: `Basic ${basic}`, accept: "application/json" },
+    body: "",
     signal,
   });
   if (!res.ok) {
-    console.error("bol token failed", res.status);
+    lastProblem = `token ${res.status} ${(await res.text()).slice(0, 200)}`;
+    console.error("bol token failed", lastProblem);
     return null;
   }
   const data = (await res.json()) as { access_token: string; expires_in?: number };
@@ -104,12 +110,12 @@ const searches = new Map<string, { at: number; hits: BolHit[] }>();
 const SEARCH_TTL = 30 * 60_000;
 
 /** Products on bol.com (Belgian shop) for a search term. Empty when off or on any problem. */
-export async function bolSearch(rawTerm: string): Promise<BolHit[]> {
+export async function bolSearch(rawTerm: string, fresh = false): Promise<BolHit[]> {
   if (!bolConfigured()) return [];
   const term = rawTerm.trim().replace(/\s+/g, " ").slice(0, 80).toLowerCase();
   if (term.length < 3) return [];
   const hit = searches.get(term);
-  if (hit && hit.at > Date.now() - SEARCH_TTL) return hit.hits;
+  if (!fresh && hit && hit.at > Date.now() - SEARCH_TTL) return hit.hits;
 
   const signal = AbortSignal.timeout(5000);
   try {
@@ -127,7 +133,8 @@ export async function bolSearch(rawTerm: string): Promise<BolHit[]> {
       signal,
     });
     if (!res.ok) {
-      console.error("bol search failed", res.status);
+      lastProblem = `search ${res.status} ${(await res.text()).slice(0, 200)}`;
+      console.error("bol search failed", lastProblem);
       return [];
     }
     const data = (await res.json()) as SearchResponse;
@@ -146,6 +153,7 @@ export async function bolSearch(rawTerm: string): Promise<BolHit[]> {
     searches.set(term, { at: Date.now(), hits });
     return hits;
   } catch (err) {
+    lastProblem = `search threw ${String(err).slice(0, 200)}`;
     console.error("bol search failed", err);
     return [];
   }
