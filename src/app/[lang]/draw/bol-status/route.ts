@@ -1,4 +1,4 @@
-import { bolConfigured, bolLastProblem, bolSearch } from "@/lib/bol";
+import { bolConfigured, bolLastProblem, bolSearch, bolTokenClaims } from "@/lib/bol";
 
 /** Is bol.com product search working? Shows counts and bol's error text only, never credentials. */
 export async function GET() {
@@ -15,6 +15,7 @@ export async function GET() {
       results: hits.length,
       sample: hits[0] ? { title: hits[0].title, url: hits[0].url, price: hits[0].price, image: Boolean(hits[0].image) } : null,
       problem: hits.length ? null : bolLastProblem(),
+      access: bolTokenClaims(),
     },
     { headers: { "cache-control": "no-store" } },
   );
