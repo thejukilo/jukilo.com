@@ -264,6 +264,10 @@ const en = {
     zoom: (text: string) => `show the photo of ${text} bigger`,
     close: "close",
     shopProduct: (shop: string) => `${shop} product`,
+    bolTitle: "or tap one from bol.com",
+    bolPicked: "from bol.com",
+    bolUnpick: "don't use this product",
+    bolNote: "jukilo gets a small thank-you from bol.com if you buy through these links. you don't pay more.",
   },
   auth: {
     email: "email",
@@ -577,6 +581,10 @@ const nl: Dict = {
     zoom: (text) => `foto van ${text} groter tonen`,
     close: "sluiten",
     shopProduct: (shop) => `${shop}-product`,
+    bolTitle: "of tik er eentje aan van bol.com",
+    bolPicked: "van bol.com",
+    bolUnpick: "dit product niet gebruiken",
+    bolNote: "jukilo krijgt een klein bedankje van bol.com als je via deze links koopt. jij betaalt niets extra.",
   },
   auth: {
     email: "e-mail",

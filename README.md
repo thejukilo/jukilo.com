@@ -33,6 +33,7 @@ The Jukilo website and the name draw (Secret Santa) app. Next.js on Vercel, with
 - Organisers sign in with one email and password (Supabase Auth) to create draws, see them under `/draw/mine` and edit them. Password reset goes by email. Participants never need an account.
 - Editing keeps everyone's person unless people or no-match pairs change; then names are drawn again and people who stay keep their links.
 - Participants add gift ideas on their reveal page. Pasting a product link (bol.com, amazon, any shop) fetches the title, image and price from the page's Open Graph / schema.org data. Shops that block bots (often Amazon) just show the link.
+- With `BOL_CLIENT_ID` and `BOL_CLIENT_SECRET` set (bol Partner Programme, Marketing Catalog API), typing a wish shows matching bol.com products to tap (`src/lib/bol.ts`). Every bol.com wish link opens through a bol partner link (`src/lib/partner.ts`), wrapped when shown so the stored link stays plain.
 
 ## Development
 

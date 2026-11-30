@@ -49,10 +49,14 @@ type BolProduct = {
   offer?: { price?: number | string };
 };
 
-export async function bolPreview(rawUrl: string): Promise<LinkPreview | null> {
+/**
+ * Photo, title and price for a bol link. Pass the EAN when it's already known
+ * (a product picked from search) to save a lookup.
+ */
+export async function bolPreview(rawUrl: string, knownEan?: string): Promise<LinkPreview | null> {
   if (!bolConfigured()) return null;
   const id = bolProductId(rawUrl);
-  if (!id) return null;
+  if (!id && !knownEan) return null;
   const signal = AbortSignal.timeout(6000);
   try {
     const bearer = await token(signal);
@@ -60,9 +64,12 @@ export async function bolPreview(rawUrl: string): Promise<LinkPreview | null> {
     const headers = { authorization: `Bearer ${bearer}`, accept: "application/json", "accept-language": "nl" };
     const ask = (path: string) => fetch(`${API}${path}`, { headers, signal });
 
-    const eanRes = await ask(`/products/${id}/to-ean`);
-    if (!eanRes.ok) return null;
-    const { ean } = (await eanRes.json()) as { ean?: string };
+    let ean = knownEan && /^\d{13}$/.test(knownEan) ? knownEan : undefined;
+    if (!ean && id) {
+      const eanRes = await ask(`/products/${id}/to-ean`);
+      if (!eanRes.ok) return null;
+      ean = ((await eanRes.json()) as { ean?: string }).ean;
+    }
     if (!ean) return null;
 
     // Belgian links first, then the Dutch shop: a product can exist in only one.
@@ -82,5 +89,64 @@ export async function bolPreview(rawUrl: string): Promise<LinkPreview | null> {
   } catch (err) {
     console.error("bol preview failed", err);
     return null;
+  }
+}
+
+export type BolHit = { ean: string; title: string; url: string; image?: string; price?: string };
+
+type SearchResponse = {
+  results?: { ean?: string; title?: string; url?: string; image?: { url?: string }; offer?: { price?: number } }[];
+};
+
+// Family-sized traffic, but people type the same things ("lego", "parfum"):
+// keep recent searches for a while instead of asking bol again.
+const searches = new Map<string, { at: number; hits: BolHit[] }>();
+const SEARCH_TTL = 30 * 60_000;
+
+/** Products on bol.com (Belgian shop) for a search term. Empty when off or on any problem. */
+export async function bolSearch(rawTerm: string): Promise<BolHit[]> {
+  if (!bolConfigured()) return [];
+  const term = rawTerm.trim().replace(/\s+/g, " ").slice(0, 80).toLowerCase();
+  if (term.length < 3) return [];
+  const hit = searches.get(term);
+  if (hit && hit.at > Date.now() - SEARCH_TTL) return hit.hits;
+
+  const signal = AbortSignal.timeout(5000);
+  try {
+    const bearer = await token(signal);
+    if (!bearer) return [];
+    const q = new URLSearchParams({
+      "search-term": term,
+      "country-code": "BE",
+      "page-size": "8",
+      "include-image": "true",
+      "include-offer": "true",
+    });
+    const res = await fetch(`${API}/products/search?${q}`, {
+      headers: { authorization: `Bearer ${bearer}`, accept: "application/json", "accept-language": "nl-BE" },
+      signal,
+    });
+    if (!res.ok) {
+      console.error("bol search failed", res.status);
+      return [];
+    }
+    const data = (await res.json()) as SearchResponse;
+    const hits: BolHit[] = [];
+    for (const r of data.results ?? []) {
+      if (!r.ean || !r.title || !r.url || !/^https:\/\/([a-z0-9-]+\.)*bol\.com\//.test(r.url)) continue;
+      hits.push({
+        ean: r.ean,
+        title: r.title.slice(0, 200),
+        url: r.url.slice(0, 2000),
+        image: r.image?.url?.slice(0, 2000),
+        price: r.offer?.price != null ? formatPrice(String(r.offer.price), "EUR") : undefined,
+      });
+    }
+    if (searches.size > 300) searches.clear();
+    searches.set(term, { at: Date.now(), hits });
+    return hits;
+  } catch (err) {
+    console.error("bol search failed", err);
+    return [];
   }
 }
