@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getReveal } from "@/lib/draws";
 import { metaDict, pageDict } from "@/lib/lang-server";
-import { addWish, mailMyLink, markViewed, removeWish } from "../../actions";
+import { addWish, mailMyLink, markViewed, removeWish, searchBol } from "../../actions";
+import { bolConfigured } from "@/lib/bol";
 import { mailConfigured } from "@/lib/mail";
 import { MyWishes } from "./wishes";
 import { Reveal } from "./reveal";
@@ -55,6 +56,7 @@ export default async function RevealPage(props: PageProps<"/[lang]/draw/r/[token
           wishes={myWishes}
           add={addWish.bind(null, token)}
           remove={removeWish.bind(null, token)}
+          search={bolConfigured() ? searchBol.bind(null, token) : null}
         />
       </div>
     </div>

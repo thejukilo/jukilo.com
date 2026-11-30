@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./supabase";
 import { drawNames } from "./draw";
+import { bolPartnerLink } from "./partner";
 import { isTokenShape, newRecoveryCode, normalizeRecoveryCode } from "./tokens";
 
 export type Draw = {
@@ -19,6 +20,8 @@ export type Wish = {
   title: string | null;
   image_url: string | null;
   price: string | null;
+  /** Where the wish opens: a bol.com link becomes a partner link. */
+  href?: string | null;
 };
 
 const WISH_COLUMNS = "id, text, url, title, image_url, price";
@@ -183,7 +186,7 @@ export async function wishesOf(participantId: string): Promise<Wish[]> {
     console.error("wishesOf failed", error);
     return [];
   }
-  return data ?? [];
+  return (data ?? []).map((w) => ({ ...w, href: w.url ? bolPartnerLink(w.url) : null }));
 }
 
 export async function getDrawsForOwner(ownerId: string) {

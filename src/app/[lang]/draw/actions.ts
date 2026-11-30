@@ -7,7 +7,7 @@ import { runDraw } from "@/lib/draws";
 import { currentUser } from "@/lib/auth";
 import { signInOrCreate } from "@/lib/accounts";
 import { fetchPreview, type LinkPreview } from "@/lib/preview";
-import { bolPreview } from "@/lib/bol";
+import { bolPreview, bolSearch, type BolHit } from "@/lib/bol";
 import { ImpossibleDrawError } from "@/lib/draw";
 import { validateDraw } from "@/lib/parse";
 import { isTokenShape, newToken } from "@/lib/tokens";
@@ -358,7 +358,8 @@ export async function addWish(revealToken: string, prev: WishState, form: FormDa
     if (!image) return { error: t.errors.photoFailed };
   }
   // Without a photo, a link can still bring a picture and price (a bonus; shops often block it).
-  const preview: LinkPreview = url && !image ? ((await bolPreview(url)) ?? (await fetchPreview(url))) : {};
+  const ean = String(form.get("ean") ?? "");
+  const preview: LinkPreview = url && !image ? ((await bolPreview(url, ean)) ?? (await fetchPreview(url))) : {};
 
   const row = { draw_id: me.draw_id, participant_id: me.id, text, url };
   let { error } = await db().from("wishes").insert({
@@ -377,6 +378,13 @@ export async function addWish(revealToken: string, prev: WishState, form: FormDa
   }
   revalidate(`/draw/r/${revealToken}`);
   return { ok: (prev.ok ?? 0) + 1 };
+}
+
+/** bol.com products for what someone is typing as a wish. Only for people with a reveal link. */
+export async function searchBol(revealToken: string, term: string): Promise<BolHit[]> {
+  if (typeof term !== "string" || term.trim().length < 3) return [];
+  if (!(await participantForReveal(revealToken))) return [];
+  return bolSearch(term);
 }
 
 export async function removeWish(revealToken: string, wishId: string) {

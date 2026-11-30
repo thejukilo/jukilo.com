@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Wish } from "@/lib/draws";
 import type { WishState } from "../../actions";
+import type { BolHit } from "@/lib/bol";
 import { useT } from "../../../lang";
 
 function host(url: string) {
@@ -77,7 +78,7 @@ export function WishCard({
       )}
       {wish.url ? (
         <a
-          href={wish.url}
+          href={wish.href ?? wish.url}
           target="_blank"
           rel="noopener noreferrer nofollow"
           className="flex min-w-0 flex-1 items-center"
@@ -156,27 +157,97 @@ async function shrink(file: File): Promise<Blob | null> {
   }
 }
 
+/** A row of bol.com products to tap, for what's being typed. */
+function BolSuggestions({ hits, onPick }: { hits: BolHit[]; onPick: (hit: BolHit) => void }) {
+  const t = useT().wishes;
+  return (
+    <div className="-mt-1">
+      <p className="text-sm font-bold">{t.bolTitle}</p>
+      <ul className="-mx-4 mt-2 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
+        {hits.map((hit) => (
+          <li key={hit.ean} className="w-36 shrink-0 snap-start">
+            <button
+              type="button"
+              onClick={() => onPick(hit)}
+              className="flex h-full w-full flex-col rounded-3xl border-2 border-ink bg-white p-2 text-left transition-transform active:scale-95"
+            >
+              {hit.image ? (
+                // bol.com product images; next/image's domain allowlist doesn't fit here.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={hit.image}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  className="aspect-square w-full rounded-2xl object-contain"
+                />
+              ) : (
+                <span className="grid aspect-square w-full place-items-center rounded-2xl bg-bubblegum display text-4xl">?</span>
+              )}
+              <span className="mt-2 line-clamp-3 text-xs font-bold leading-snug">{hit.title}</span>
+              {hit.price && (
+                <span className="mt-auto self-start rounded-full bg-zap px-2 py-0.5 pt-0.5 text-xs font-bold">{hit.price}</span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs opacity-60">{t.bolNote}</p>
+    </div>
+  );
+}
+
 export function MyWishes({
   wishes,
   add,
   remove,
+  search,
 }: {
   wishes: Wish[];
   add: (prev: WishState, form: FormData) => Promise<WishState>;
   remove: (id: string) => Promise<void>;
+  /** bol.com product search; null when it's not switched on. */
+  search: ((term: string) => Promise<BolHit[]>) | null;
 }) {
   const t = useT().wishes;
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [photoError, setPhotoError] = useState(false);
+  const [hits, setHits] = useState<BolHit[]>([]);
+  const [picked, setPicked] = useState<BolHit | null>(null);
+  const [linkTyped, setLinkTyped] = useState(false);
+  const typing = useRef<{ timer?: ReturnType<typeof setTimeout>; last: number }>({ last: 0 });
   const [state, action, pending] = useActionState(
     async (prev: WishState, form: FormData) => {
       if (photo) form.set("photo", photo.blob, "photo.jpg");
+      if (picked) {
+        form.set("url", picked.url);
+        form.set("ean", picked.ean);
+      }
       const result = await add(prev, form);
-      if (result.ok) setPhoto(null);
+      if (result.ok) {
+        setPhoto(null);
+        setPicked(null);
+        setHits([]);
+        setLinkTyped(false);
+      }
       return result;
     },
     {},
   );
+
+  // Look on bol.com a moment after typing stops. Only the newest answer counts.
+  const onWishInput = (value: string) => {
+    if (!search) return;
+    clearTimeout(typing.current.timer);
+    const term = value.trim();
+    if (term.length < 3) return setHits([]);
+    typing.current.timer = setTimeout(async () => {
+      const ask = ++typing.current.last;
+      const found = await search(term).catch(() => []);
+      if (ask === typing.current.last) setHits(found);
+    }, 600);
+  };
+  useEffect(() => () => clearTimeout(typing.current.timer), []);
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -204,10 +275,52 @@ export function MyWishes({
             required
             maxLength={200}
             placeholder={t.placeholder}
+            autoComplete="off"
+            onChange={(e) => onWishInput(e.target.value)}
             className="draw-field mt-1.5"
           />
         </label>
-        <label className="block">
+        {picked ? (
+          <div className="flex items-center gap-3 rounded-3xl border-2 border-ink bg-white p-3">
+            {picked.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={picked.image}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="h-16 w-16 shrink-0 rounded-2xl object-contain"
+              />
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 text-sm font-bold leading-snug">{picked.title}</span>
+              <span className="mt-1 flex flex-wrap gap-x-2 text-xs">
+                {picked.price && <span className="rounded-full bg-zap px-2 py-0.5 font-bold">{picked.price}</span>}
+                <span className="opacity-70">✓ {t.bolPicked}</span>
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setPicked(null)}
+              aria-label={t.bolUnpick}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-xl font-bold hover:bg-tomato hover:text-paper"
+            >
+              ×
+            </button>
+          </div>
+        ) : (
+          hits.length > 0 &&
+          !linkTyped &&
+          !photo && (
+            <BolSuggestions
+              hits={hits}
+              onPick={(hit) => {
+                setPicked(hit);
+                setHits([]);
+              }}
+            />
+          )
+        )}
+        <label className={picked ? "hidden" : "block"}>
           <span className="text-sm font-bold">
             {t.link}{" "}
             <span className="font-normal opacity-60">{t.optional}</span>
@@ -219,6 +332,7 @@ export function MyWishes({
             autoCorrect="off"
             spellCheck={false}
             maxLength={2000}
+            onChange={(e) => setLinkTyped(e.target.value.trim() !== "")}
             placeholder={t.linkPlaceholder}
             className="draw-field mt-1.5"
           />
