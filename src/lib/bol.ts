@@ -8,8 +8,11 @@ import { formatPrice, type LinkPreview } from "./preview";
  */
 const API = "https://api.bol.com/marketing/catalog/v1";
 
+/** Pasted values often bring spaces, a newline or quotes along. */
+const clean = (v: string | undefined) => (v ?? "").trim().replace(/^["']|["']$/g, "");
+
 export function bolConfigured(): boolean {
-  return Boolean(process.env.BOL_CLIENT_ID && process.env.BOL_CLIENT_SECRET);
+  return Boolean(clean(process.env.BOL_CLIENT_ID) && clean(process.env.BOL_CLIENT_SECRET));
 }
 
 let cached: { token: string; expires: number } | null = null;
@@ -19,7 +22,7 @@ export const bolLastProblem = () => lastProblem;
 
 async function token(signal: AbortSignal): Promise<string | null> {
   if (cached && cached.expires > Date.now() + 30_000) return cached.token;
-  const basic = Buffer.from(`${process.env.BOL_CLIENT_ID}:${process.env.BOL_CLIENT_SECRET}`).toString("base64");
+  const basic = Buffer.from(`${clean(process.env.BOL_CLIENT_ID)}:${clean(process.env.BOL_CLIENT_SECRET)}`).toString("base64");
   // No hand-set content-length: fetch forbids it. An empty body sends "0" itself.
   const res = await fetch("https://login.bol.com/token?grant_type=client_credentials", {
     method: "POST",
