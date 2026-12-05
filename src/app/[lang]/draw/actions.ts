@@ -15,6 +15,7 @@ import { LANGS } from "@/lib/i18n";
 import { requestDict } from "@/lib/lang-server";
 import { publicOrigin } from "@/lib/origin";
 import { escapeHtml, isEmail, mailConfigured, sendMail } from "@/lib/mail";
+import { drawIdFromWishListToken } from "@/lib/wishlist-token";
 
 /** Pages live under /[lang]/…, so refresh both languages. */
 function revalidate(path: string) {
@@ -482,6 +483,48 @@ export async function removeWish(revealToken: string, wishId: string) {
   // Our own uploaded photo goes too.
   await deleteOwnPhotos((gone ?? []).map((w) => w.image_url));
   revalidate(`/draw/r/${revealToken}`);
+}
+
+async function setBought(wishId: string, drawId: string, bought: boolean, notFor?: string) {
+  let q = db()
+    .from("wishes")
+    .update({ bought_at: bought ? new Date().toISOString() : null })
+    .eq("id", wishId)
+    .eq("draw_id", drawId);
+  // Nobody checks off their own wishes: that would spoil the surprise.
+  if (notFor) q = q.neq("participant_id", notFor);
+  const { error } = await q;
+  if (error) console.error("setBought failed", error);
+}
+
+/** The giver checks off a wish of the person they drew. */
+export async function markBought(revealToken: string, wishId: string, bought: boolean) {
+  const me = await participantForReveal(revealToken);
+  if (!me) return;
+  const { data: pick } = await db()
+    .from("assignments")
+    .select("receiver_id")
+    .eq("draw_id", me.draw_id)
+    .eq("giver_id", me.id)
+    .maybeSingle<{ receiver_id: string }>();
+  if (!pick) return;
+  const { data: wish } = await db()
+    .from("wishes")
+    .select("id")
+    .eq("id", wishId)
+    .eq("participant_id", pick.receiver_id)
+    .maybeSingle();
+  if (!wish) return;
+  await setBought(wishId, me.draw_id, bought, me.id);
+  revalidate(`/draw/r/${revealToken}`);
+}
+
+/** Anyone with the wish list link checks off a wish. */
+export async function markBoughtOnList(listToken: string, wishId: string, bought: boolean) {
+  const drawId = drawIdFromWishListToken(listToken);
+  if (!drawId) return;
+  await setBought(wishId, drawId, bought);
+  revalidate(`/draw/l/${listToken}`);
 }
 
 export type MailState = { ok?: boolean; error?: string; email?: string };

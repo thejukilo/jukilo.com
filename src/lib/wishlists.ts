@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./supabase";
 import { bolPartnerLink } from "./partner";
-import type { Wish } from "./draws";
+import { withBought, type Wish } from "./draws";
 import { drawIdFromWishListToken } from "./wishlist-token";
 
 export type WishListPerson = { id: string; name: string; wishes: Wish[] };
@@ -48,6 +48,12 @@ export async function getWishLists(token: string) {
 
   return {
     draw,
-    people: list.map<WishListPerson>((p) => ({ id: p.id, name: p.name, wishes: byPerson.get(p.id) ?? [] })),
+    people: await Promise.all(
+      list.map<Promise<WishListPerson>>(async (p) => ({
+        id: p.id,
+        name: p.name,
+        wishes: await withBought(byPerson.get(p.id) ?? []),
+      })),
+    ),
   };
 }

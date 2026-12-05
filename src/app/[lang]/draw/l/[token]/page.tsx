@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getWishLists } from "@/lib/wishlists";
 import { metaDict, pageDict } from "@/lib/lang-server";
+import { markBoughtOnList } from "../../actions";
 import { WishCard } from "../../r/[token]/wishes";
 
 // Always rendered per request: wishes change all the time.
@@ -28,6 +29,7 @@ export default async function WishListsPage(props: PageProps<"/[lang]/draw/l/[to
         <p className="chip bg-zap">{draw.title}</p>
         <h1 className="display mt-6 text-6xl">{t.wishLists.heading}</h1>
         <p className="mx-auto mt-3 max-w-xs text-sm leading-relaxed">{t.wishLists.body}</p>
+        <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed">{t.wishes.boughtHint}</p>
         {draw.budget && (
           <p className="mt-4 inline-block rounded-full border-2 border-ink px-4 py-1 text-sm">
             {t.wishLists.budget}: <b>{draw.budget}</b>
@@ -41,7 +43,7 @@ export default async function WishListsPage(props: PageProps<"/[lang]/draw/l/[to
             {p.wishes.length ? (
               <ul className="mt-3 space-y-3 text-ink">
                 {p.wishes.map((w) => (
-                  <WishCard key={w.id} wish={w} />
+                  <WishCard key={w.id} wish={w} onBought={markBoughtOnList.bind(null, token, w.id)} />
                 ))}
               </ul>
             ) : (
