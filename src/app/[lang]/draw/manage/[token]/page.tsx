@@ -7,6 +7,7 @@ import { authConfigured, currentUser } from "@/lib/auth";
 import { metaDict, pageDict } from "@/lib/lang-server";
 import { redraw, unlockName } from "../../actions";
 import { claimedIds, ensureGroupToken } from "@/lib/group";
+import { wishListToken } from "@/lib/wishlist-token";
 import { GiftSticker } from "../../stickers";
 import { CopyButton, RedrawButton, UnlockButton } from "./buttons";
 
@@ -37,6 +38,7 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
   ]);
 
   const origin = await publicOrigin();
+  const wishListLink = `${origin}/draw/l/${wishListToken(draw.id)}`;
   const viewed = participants.filter((p) => p.viewed_at).length;
 
   const facts = [
@@ -107,6 +109,18 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
           />
         </div>
       )}
+
+      <div className="mt-12 rounded-[2rem] border-2 border-ink bg-pool p-6">
+        <h2 className="display text-4xl leading-tight">{m.wishListTitle}</h2>
+        <p className="mt-2 text-sm leading-relaxed">{m.wishListBody}</p>
+        <p className="mt-4 break-all rounded-2xl bg-paper p-3 font-mono text-xs">{wishListLink}</p>
+        <CopyButton
+          text={wishListLink}
+          message={m.wishListShareText(draw.title)}
+          label={m.shareWishList}
+          className="pill mt-4 w-full py-3.5 text-base"
+        />
+      </div>
 
       <div className="mt-12 flex items-end justify-between gap-4">
         <h2 className="display text-4xl">{groupToken ? m.ownLinks : m.links}</h2>
