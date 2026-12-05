@@ -187,7 +187,7 @@ const en = {
     unlock: "free name",
     confirmUnlock: (name: string) =>
       `free ${name}? their name can be tapped again on the group link. their old personal link stops working.`,
-    wishListTitle: "share the wish lists",
+    wishListTitle: "wish list link",
     wishListBody:
       "a link with everyone's wish lists, without who drew who.",
     shareWishList: "share the wish lists",
@@ -521,7 +521,7 @@ const nl: Dict = {
     unlock: "vrijgeven",
     confirmUnlock: (name) =>
       `${name} vrijgeven? dan kan die naam opnieuw gekozen worden via de groepslink. de oude persoonlijke link werkt niet meer.`,
-    wishListTitle: "deel de verlanglijstjes",
+    wishListTitle: "link naar de verlanglijstjes",
     wishListBody:
       "een link met alle verlanglijstjes, zonder wie wie getrokken heeft.",
     shareWishList: "deel de verlanglijstjes",
