@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getReveal } from "@/lib/draws";
 import { metaDict, pageDict } from "@/lib/lang-server";
-import { addWish, mailMyLink, markViewed, removeWish, searchBol, updateWish } from "../../actions";
+import { addWish, mailMyLink, markBought, markViewed, removeWish, searchBol, updateWish } from "../../actions";
 import { bolConfigured } from "@/lib/bol";
 import { mailConfigured } from "@/lib/mail";
 import { MyWishes } from "./wishes";
@@ -34,7 +34,12 @@ export default async function RevealPage(props: PageProps<"/[lang]/draw/r/[token
         <p className="chip bg-paper">{draw.title}</p>
         <h1 className="display mt-6 text-7xl">{t.reveal.hi(name)}</h1>
         {receiver ? (
-          <Reveal receiver={receiver} wishes={receiverWishes} onReveal={markViewed.bind(null, token)} />
+          <Reveal
+            receiver={receiver}
+            wishes={receiverWishes}
+            onReveal={markViewed.bind(null, token)}
+            onBought={markBought.bind(null, token)}
+          />
         ) : (
           <p className="mt-8">{t.reveal.notDrawn}</p>
         )}

@@ -19,13 +19,17 @@ export function WishCard({
   wish,
   onRemove,
   onEdit,
+  onBought,
 }: {
   wish: Wish;
   onRemove?: () => Promise<void>;
   onEdit?: () => void;
+  /** Givers and the wish list link can check a wish off as bought. */
+  onBought?: (bought: boolean) => Promise<void>;
 }) {
   const w = useT().wishes;
   const [big, setBig] = useState(false);
+  const [bought, setBought] = useState(!!wish.bought);
   useEffect(() => {
     if (!big) return;
     const close = (e: KeyboardEvent) => e.key === "Escape" && setBig(false);
@@ -35,7 +39,7 @@ export function WishCard({
 
   const text = (
     <span className="min-w-0 flex-1">
-      <span className="line-clamp-3 block font-bold leading-snug">
+      <span className={`line-clamp-3 block font-bold leading-snug ${onBought && bought ? "line-through" : ""}`}>
         {wish.text}
       </span>
       <span className="mt-1 flex flex-wrap gap-x-3 text-xs">
@@ -49,7 +53,9 @@ export function WishCard({
     </span>
   );
   return (
-    <li className="relative flex items-center gap-3 rounded-3xl border-2 border-ink bg-white p-3 text-left">
+    <li
+      className={`relative flex items-center gap-3 rounded-3xl border-2 border-ink p-3 text-left ${onBought && bought ? "bg-white/60" : "bg-white"}`}
+    >
       {wish.image_url ? (
         <button
           type="button"
@@ -89,6 +95,29 @@ export function WishCard({
         </a>
       ) : (
         <div className="flex min-w-0 flex-1 items-center">{text}</div>
+      )}
+      {/* bought is undefined until the bought_at migration has run: no checkbox then. */}
+      {onBought && wish.bought !== undefined && (
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={bought}
+          aria-label={w.boughtLabel(wish.text)}
+          onClick={() => {
+            const next = !bought;
+            setBought(next);
+            void onBought(next);
+          }}
+          className="flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-bold"
+        >
+          <span
+            aria-hidden="true"
+            className={`grid h-9 w-9 place-items-center rounded-xl border-2 border-ink text-xl transition-transform active:scale-90 ${bought ? "bg-lime" : "bg-white"}`}
+          >
+            {bought ? "✓" : ""}
+          </span>
+          {bought ? w.bought : w.buy}
+        </button>
       )}
       {(onEdit || onRemove) && (
         <span className="flex shrink-0 flex-col items-center">

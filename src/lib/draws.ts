@@ -22,7 +22,29 @@ export type Wish = {
   price: string | null;
   /** Where the wish opens: a bol.com link becomes a partner link. */
   href?: string | null;
+  /** Checked off as bought. Only set for people buying, never for the wisher. */
+  bought?: boolean;
 };
+
+/**
+ * Marks which wishes are bought. Kept apart from the wish query so the lists
+ * still work if the bought_at migration hasn't been run yet.
+ */
+export async function withBought(wishes: Wish[]): Promise<Wish[]> {
+  if (!wishes.length) return wishes;
+  const { data, error } = await db()
+    .from("wishes")
+    .select("id")
+    .in(
+      "id",
+      wishes.map((w) => w.id),
+    )
+    .not("bought_at", "is", null)
+    .returns<{ id: string }[]>();
+  if (error) return wishes;
+  const bought = new Set((data ?? []).map((w) => w.id));
+  return wishes.map((w) => ({ ...w, bought: bought.has(w.id) }));
+}
 
 const WISH_COLUMNS = "id, text, url, title, image_url, price";
 
@@ -141,7 +163,8 @@ export async function getReveal(revealToken: string) {
   ]);
   if (dErr) throw dErr;
   if (aErr) throw aErr;
-  const receiverWishes = pick ? await wishesOf(pick.receiver.id) : [];
+  // Only the giver sees what's checked off; your own list never shows it.
+  const receiverWishes = pick ? await withBought(await wishesOf(pick.receiver.id)) : [];
 
   return {
     draw,
