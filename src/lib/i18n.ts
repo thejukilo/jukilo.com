@@ -187,6 +187,11 @@ const en = {
     unlock: "free name",
     confirmUnlock: (name: string) =>
       `free ${name}? their name can be tapped again on the group link. their old personal link stops working.`,
+    wishListTitle: "wish lists for the rest of the family",
+    wishListBody:
+      "a link with everyone's wish lists, but not who drew who. handy for grandma, or anyone who wants to buy for the whole bunch.",
+    shareWishList: "share the wish lists",
+    wishListShareText: (title: string) => `${title}: everyone's wish lists 🎁`,
   },
   group: {
     title: "pick your name",
@@ -224,6 +229,15 @@ const en = {
     keepQuiet: "keep it quiet. this link works as often as you need it.",
     wishListOf: (name: string) => `${name}'s wish list`,
     nothingYet: (name: string) => `nothing yet. ideas show up here as soon as ${name} adds some, so check back.`,
+    shareWishLists: "share all wish lists",
+    shareWishListsBody: "for grandma and co: a link with everyone's wishes, without who drew who.",
+  },
+  wishLists: {
+    title: "everyone's wish lists",
+    heading: "everyone's wish lists",
+    body: "what everyone would like. who drew who stays a secret.",
+    nothingYet: "nothing on the list yet.",
+    budget: "budget",
   },
   ownLink: {
     title: "save your own link",
@@ -507,6 +521,11 @@ const nl: Dict = {
     unlock: "vrijgeven",
     confirmUnlock: (name) =>
       `${name} vrijgeven? dan kan die naam opnieuw gekozen worden via de groepslink. de oude persoonlijke link werkt niet meer.`,
+    wishListTitle: "verlanglijstjes voor de rest van de familie",
+    wishListBody:
+      "een link met alle verlanglijstjes, maar niet wie wie getrokken heeft. handig voor oma, of iedereen die voor de hele bende iets wil kopen.",
+    shareWishList: "deel de verlanglijstjes",
+    wishListShareText: (title) => `${title}: alle verlanglijstjes 🎁`,
   },
   group: {
     title: "kies je naam",
@@ -545,6 +564,15 @@ const nl: Dict = {
     wishListOf: (name) => `het verlanglijstje van ${name}`,
     nothingYet: (name) =>
       `nog niks. ideetjes verschijnen hier zodra ${name} er toevoegt, dus kom later nog eens kijken.`,
+    shareWishLists: "deel alle verlanglijstjes",
+    shareWishListsBody: "voor oma en co: een link met ieders wensen, zonder wie wie getrokken heeft.",
+  },
+  wishLists: {
+    title: "alle verlanglijstjes",
+    heading: "alle verlanglijstjes",
+    body: "wat iedereen graag zou krijgen. wie wie getrokken heeft, blijft geheim.",
+    nothingYet: "nog niks op het lijstje.",
+    budget: "budget",
   },
   ownLink: {
     title: "bewaar je eigen link",
