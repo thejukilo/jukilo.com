@@ -16,7 +16,6 @@ import { requestDict } from "@/lib/lang-server";
 import { publicOrigin } from "@/lib/origin";
 import { escapeHtml, isEmail, mailConfigured, sendMail } from "@/lib/mail";
 import { drawIdFromWishListToken } from "@/lib/wishlist-token";
-import { ensureBuyerId } from "@/lib/buyer";
 
 /** Pages live under /[lang]/…, so refresh both languages. */
 function revalidate(path: string) {
@@ -486,33 +485,22 @@ export async function removeWish(revealToken: string, wishId: string) {
   revalidate(`/draw/r/${revealToken}`);
 }
 
-async function setBought(wishId: string, drawId: string, bought: boolean, notFor?: string) {
-  const buyer = await ensureBuyerId();
-  const run = async (trackBuyer: boolean) => {
-    let q = db()
-      .from("wishes")
-      .update(
-        trackBuyer
-          ? { bought_at: bought ? new Date().toISOString() : null, bought_by: bought ? buyer : null }
-          : { bought_at: bought ? new Date().toISOString() : null },
-      )
-      .eq("id", wishId)
-      .eq("draw_id", drawId);
-    // Nobody checks off their own wishes: that would spoil the surprise.
-    if (notFor) q = q.neq("participant_id", notFor);
-    if (bought) q = q.is("bought_at", null);
-    // Only whoever ticked it off may untick it.
-    else if (trackBuyer) q = q.or(`bought_by.is.null,bought_by.eq.${buyer}`);
-    return (await q).error;
-  };
-  let error = await run(true);
-  // bought_by migration not run yet: fall back to the old behaviour.
-  if (error) error = await run(false);
+/** Ticks a wish off as bought. Once bought it stays bought: only the organiser can undo it. */
+async function setBought(wishId: string, drawId: string, notFor?: string) {
+  let q = db()
+    .from("wishes")
+    .update({ bought_at: new Date().toISOString() })
+    .eq("id", wishId)
+    .eq("draw_id", drawId)
+    .is("bought_at", null);
+  // Nobody checks off their own wishes: that would spoil the surprise.
+  if (notFor) q = q.neq("participant_id", notFor);
+  const { error } = await q;
   if (error) console.error("setBought failed", error);
 }
 
 /** The giver checks off a wish of the person they drew. */
-export async function markBought(revealToken: string, wishId: string, bought: boolean) {
+export async function markBought(revealToken: string, wishId: string) {
   const me = await participantForReveal(revealToken);
   if (!me) return;
   const { data: pick } = await db()
@@ -529,16 +517,30 @@ export async function markBought(revealToken: string, wishId: string, bought: bo
     .eq("participant_id", pick.receiver_id)
     .maybeSingle();
   if (!wish) return;
-  await setBought(wishId, me.draw_id, bought, me.id);
+  await setBought(wishId, me.draw_id, me.id);
   revalidate(`/draw/r/${revealToken}`);
 }
 
 /** Anyone with the wish list link checks off a wish. */
-export async function markBoughtOnList(listToken: string, wishId: string, bought: boolean) {
+export async function markBoughtOnList(listToken: string, wishId: string) {
   const drawId = drawIdFromWishListToken(listToken);
   if (!drawId) return;
-  await setBought(wishId, drawId, bought);
+  await setBought(wishId, drawId);
   revalidate(`/draw/l/${listToken}`);
+}
+
+/** The organiser unticks a wish that was ticked off by mistake. */
+export async function undoBought(adminToken: string, wishId: string) {
+  if (!isTokenShape(adminToken)) return;
+  const { data: draw } = await db()
+    .from("draws")
+    .select("id")
+    .eq("admin_token", adminToken)
+    .maybeSingle<{ id: string }>();
+  if (!draw) return;
+  const { error } = await db().from("wishes").update({ bought_at: null }).eq("id", wishId).eq("draw_id", draw.id);
+  if (error) console.error("undoBought failed", error);
+  revalidate(`/draw/manage/${adminToken}`);
 }
 
 export type MailState = { ok?: boolean; error?: string; email?: string };

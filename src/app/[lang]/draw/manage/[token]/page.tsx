@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicOrigin } from "@/lib/origin";
-import { claimDraw, ensureRecoveryCode, getDrawForAdmin } from "@/lib/draws";
+import { boughtWishes, claimDraw, ensureRecoveryCode, getDrawForAdmin } from "@/lib/draws";
 import { authConfigured, currentUser } from "@/lib/auth";
 import { metaDict, pageDict } from "@/lib/lang-server";
-import { redraw, unlockName } from "../../actions";
+import { redraw, undoBought, unlockName } from "../../actions";
 import { claimedIds, ensureGroupToken } from "@/lib/group";
 import { wishListToken } from "@/lib/wishlist-token";
 import { GiftSticker } from "../../stickers";
-import { CopyButton, RedrawButton, UnlockButton } from "./buttons";
+import { CopyButton, RedrawButton, UndoBoughtButton, UnlockButton } from "./buttons";
 
 // Always rendered per request: the page reads private data for this token.
 export const instant = false;
@@ -31,10 +31,11 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
   const { draw, participants, exclusionCount } = data;
   const user = authConfigured() ? await currentUser() : null;
   if (user) await claimDraw(token, user.id);
-  const [code, groupToken, claimed] = await Promise.all([
+  const [code, groupToken, claimed, bought] = await Promise.all([
     ensureRecoveryCode(token),
     ensureGroupToken(draw.id),
     claimedIds(draw.id),
+    boughtWishes(draw.id, participants),
   ]);
 
   const origin = await publicOrigin();
@@ -120,6 +121,23 @@ export default async function ManagePage(props: PageProps<"/[lang]/draw/manage/[
           label={m.shareWishList}
           className="pill mt-4 w-full py-3.5 text-base"
         />
+        {bought.length > 0 && (
+          // Folded away: the organiser may be in the draw and shouldn't see their own presents by accident.
+          <details className="mt-5 rounded-2xl bg-paper p-4">
+            <summary className="cursor-pointer font-bold">{m.boughtTitle(bought.length)}</summary>
+            <p className="mt-2 text-xs leading-relaxed">{m.boughtBody}</p>
+            <ul className="mt-3 space-y-2">
+              {bought.map((b) => (
+                <li key={b.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="min-w-0">
+                    <b>{b.name}</b>: {b.text}
+                  </span>
+                  <UndoBoughtButton text={b.text} action={undoBought.bind(null, token, b.id)} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
 
       <div className="mt-12 flex items-end justify-between gap-4">

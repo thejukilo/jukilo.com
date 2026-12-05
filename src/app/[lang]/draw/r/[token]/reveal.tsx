@@ -15,7 +15,7 @@ export function Reveal({
   receiver: string;
   wishes: Wish[];
   onReveal: () => Promise<void>;
-  onBought: (wishId: string, bought: boolean) => Promise<void>;
+  onBought: (wishId: string) => Promise<void>;
 }) {
   const [shown, setShown] = useState(false);
   const t = useT();
@@ -65,7 +65,7 @@ export function Reveal({
             <p className="mt-2 text-center text-xs leading-relaxed">{r.boughtHint}</p>
             <ul className="mt-4 space-y-3">
               {wishes.map((w) => (
-                <WishCard key={w.id} wish={w} onBought={(b) => onBought(w.id, b)} />
+                <WishCard key={w.id} wish={w} onBought={() => onBought(w.id)} />
               ))}
             </ul>
           </>
