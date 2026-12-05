@@ -10,7 +10,6 @@ import { Reveal } from "./reveal";
 import { OwnLink } from "./own-link";
 import { publicOrigin } from "@/lib/origin";
 import { wishListToken } from "@/lib/wishlist-token";
-import { CopyButton } from "../../manage/[token]/buttons";
 
 // Always rendered per request: the page reads private data for this token.
 export const instant = false;
@@ -66,15 +65,12 @@ export default async function RevealPage(props: PageProps<"/[lang]/draw/r/[token
           remove={removeWish.bind(null, token)}
           search={bolConfigured() ? searchBol.bind(null, token) : null}
         />
-        <div className="mt-12 rounded-3xl border-2 border-ink bg-paper p-5">
-          <p className="text-sm leading-relaxed">{t.reveal.shareWishListsBody}</p>
-          <CopyButton
-            text={`${origin}/draw/l/${wishListToken(draw.id)}`}
-            message={t.manage.wishListShareText(draw.title)}
-            label={t.reveal.shareWishLists}
-            className="pill mt-3 w-full py-3 text-base"
-          />
-        </div>
+        <a
+          href={`/draw/l/${wishListToken(draw.id)}`}
+          className="mt-12 inline-block font-bold underline decoration-hotpink decoration-2 underline-offset-4"
+        >
+          {t.reveal.seeWishLists}
+        </a>
       </div>
     </div>
   );

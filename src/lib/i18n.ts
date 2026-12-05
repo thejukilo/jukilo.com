@@ -229,8 +229,7 @@ const en = {
     keepQuiet: "keep it quiet. this link works as often as you need it.",
     wishListOf: (name: string) => `${name}'s wish list`,
     nothingYet: (name: string) => `nothing yet. ideas show up here as soon as ${name} adds some, so check back.`,
-    shareWishLists: "share all wish lists",
-    shareWishListsBody: "a link with everyone's wish lists, without who drew who.",
+    seeWishLists: "see everyone's wish lists →",
   },
   wishLists: {
     title: "everyone's wish lists",
@@ -568,8 +567,7 @@ const nl: Dict = {
     wishListOf: (name) => `het verlanglijstje van ${name}`,
     nothingYet: (name) =>
       `nog niks. ideetjes verschijnen hier zodra ${name} er toevoegt, dus kom later nog eens kijken.`,
-    shareWishLists: "deel alle verlanglijstjes",
-    shareWishListsBody: "een link met alle verlanglijstjes, zonder wie wie getrokken heeft.",
+    seeWishLists: "bekijk alle verlanglijstjes →",
   },
   wishLists: {
     title: "alle verlanglijstjes",
