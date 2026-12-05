@@ -387,6 +387,88 @@ export async function searchBol(revealToken: string, term: string): Promise<BolH
   return bolSearch(term);
 }
 
+/** Changes a wish: same fields as adding. A kept photo stays; a replaced or removed own photo is deleted. */
+export async function updateWish(
+  revealToken: string,
+  wishId: string,
+  _prev: WishState,
+  form: FormData,
+): Promise<WishState> {
+  const t = await requestDict();
+  const me = await participantForReveal(revealToken);
+  if (!me || !/^[0-9a-f-]{36}$/i.test(wishId)) return { error: t.errors.linkGone };
+
+  const text = String(form.get("wish") ?? "").trim().replace(/\s+/g, " ").slice(0, 200);
+  if (!text) return { error: t.errors.typeIdea };
+  const rawUrl = String(form.get("url") ?? "").trim();
+  const url = normalizeUrl(rawUrl);
+  if (rawUrl && !url) return { error: t.errors.badLink };
+  const photo = form.get("photo");
+  const hasPhoto = photo instanceof Blob && photo.size > 0;
+  if (hasPhoto && photo.size > PHOTO_MAX_BYTES) return { error: t.errors.photoBig };
+  const keepPhoto = form.get("keepPhoto") === "1";
+
+  const { data: old, error: rErr } = await db()
+    .from("wishes")
+    .select("id, url, title, image_url, price")
+    .eq("id", wishId)
+    .eq("participant_id", me.id)
+    .maybeSingle<{ id: string; url: string | null; title: string | null; image_url: string | null; price: string | null }>();
+  if (rErr) {
+    console.error("updateWish: read failed", rErr);
+    return { error: t.errors.wishesOff };
+  }
+  if (!old) return { error: t.errors.linkGone };
+  const oldOwn = isOwnPhoto(old.image_url);
+
+  let extras: { title: string | null; image_url: string | null; price: string | null };
+  if (hasPhoto) {
+    const image = await savePhoto(photo, `${me.draw_id}/${me.id}/${newToken().slice(0, 12)}.jpg`);
+    if (!image) return { error: t.errors.photoFailed };
+    extras = { title: null, image_url: image, price: null };
+  } else if (keepPhoto && oldOwn) {
+    extras = { title: old.title, image_url: old.image_url, price: old.price };
+  } else if (url && url === old.url && !oldOwn) {
+    // Same link as before: keep the picture and price it brought.
+    extras = { title: old.title, image_url: old.image_url, price: old.price };
+  } else if (url) {
+    const ean = String(form.get("ean") ?? "");
+    const preview: LinkPreview = (await bolPreview(url, ean)) ?? (await fetchPreview(url));
+    extras = {
+      title: preview.title?.slice(0, 300) ?? null,
+      image_url: preview.image?.slice(0, 2000) ?? null,
+      price: preview.price?.slice(0, 40) ?? null,
+    };
+  } else {
+    extras = { title: null, image_url: null, price: null };
+  }
+
+  const { error } = await db()
+    .from("wishes")
+    .update({ text, url, ...extras })
+    .eq("id", wishId)
+    .eq("participant_id", me.id);
+  if (error) {
+    console.error("updateWish: update failed", error);
+    return { error: t.errors.wishesOff };
+  }
+  if (oldOwn && old.image_url !== extras.image_url) await deleteOwnPhotos([old.image_url]);
+  revalidate(`/draw/r/${revealToken}`);
+  return { ok: 1 };
+}
+
+const PHOTO_MARKER = `/object/public/${PHOTO_BUCKET}/`;
+
+function isOwnPhoto(url: string | null): url is string {
+  return !!url && url.includes(PHOTO_MARKER);
+}
+
+/** Deletes our own uploaded photos; shop pictures aren't ours to delete. */
+async function deleteOwnPhotos(urls: (string | null)[]) {
+  const paths = urls.filter(isOwnPhoto).map((u) => decodeURIComponent(u.split(PHOTO_MARKER)[1]));
+  if (paths.length) await db().storage.from(PHOTO_BUCKET).remove(paths);
+}
+
 export async function removeWish(revealToken: string, wishId: string) {
   const me = await participantForReveal(revealToken);
   if (!me) return;
@@ -397,13 +479,8 @@ export async function removeWish(revealToken: string, wishId: string) {
     .eq("participant_id", me.id)
     .select("image_url")
     .returns<{ image_url: string | null }[]>();
-  // Our own uploaded photo goes too; shop pictures aren't ours to delete.
-  const marker = `/object/public/${PHOTO_BUCKET}/`;
-  const paths = (gone ?? [])
-    .map((w) => w.image_url)
-    .filter((u): u is string => !!u && u.includes(marker))
-    .map((u) => decodeURIComponent(u.split(marker)[1]));
-  if (paths.length) await db().storage.from(PHOTO_BUCKET).remove(paths);
+  // Our own uploaded photo goes too.
+  await deleteOwnPhotos((gone ?? []).map((w) => w.image_url));
   revalidate(`/draw/r/${revealToken}`);
 }
 
