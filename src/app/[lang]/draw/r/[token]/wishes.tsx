@@ -29,7 +29,8 @@ export function WishCard({
 }) {
   const w = useT().wishes;
   const [big, setBig] = useState(false);
-  const [bought, setBought] = useState(!!wish.bought);
+  const [mine, setBought] = useState(!!wish.bought);
+  const bought = (wish.bought && !wish.boughtByMe) || mine;
   useEffect(() => {
     if (!big) return;
     const close = (e: KeyboardEvent) => e.key === "Escape" && setBig(false);
@@ -97,28 +98,40 @@ export function WishCard({
         <div className="flex min-w-0 flex-1 items-center">{text}</div>
       )}
       {/* bought is undefined until the bought_at migration has run: no checkbox then. */}
-      {onBought && wish.bought !== undefined && (
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={bought}
-          aria-label={w.boughtLabel(wish.text)}
-          onClick={() => {
-            const next = !bought;
-            setBought(next);
-            void onBought(next);
-          }}
-          className="flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-bold"
-        >
-          <span
-            aria-hidden="true"
-            className={`grid h-9 w-9 place-items-center rounded-xl border-2 border-ink text-xl transition-transform active:scale-90 ${bought ? "bg-lime" : "bg-white"}`}
-          >
-            {bought ? "✓" : ""}
+      {onBought && wish.bought !== undefined &&
+        (wish.bought && !wish.boughtByMe ? (
+          // Someone else ticked it off: only they can untick it.
+          <span className="flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-bold">
+            <span
+              aria-hidden="true"
+              className="grid h-9 w-9 place-items-center rounded-xl border-2 border-ink bg-lime text-xl"
+            >
+              ✓
+            </span>
+            {w.boughtByOther}
           </span>
-          {bought ? w.bought : w.buy}
-        </button>
-      )}
+        ) : (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={bought}
+            aria-label={w.boughtLabel(wish.text)}
+            onClick={() => {
+              const next = !bought;
+              setBought(next);
+              void onBought(next);
+            }}
+            className="flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-bold"
+          >
+            <span
+              aria-hidden="true"
+              className={`grid h-9 w-9 place-items-center rounded-xl border-2 border-ink text-xl transition-transform active:scale-90 ${bought ? "bg-lime" : "bg-white"}`}
+            >
+              {bought ? "✓" : ""}
+            </span>
+            {bought ? w.bought : w.buy}
+          </button>
+        ))}
       {(onEdit || onRemove) && (
         <span className="flex shrink-0 flex-col items-center">
           {onEdit && (

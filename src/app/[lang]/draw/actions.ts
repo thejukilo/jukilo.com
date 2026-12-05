@@ -16,6 +16,7 @@ import { requestDict } from "@/lib/lang-server";
 import { publicOrigin } from "@/lib/origin";
 import { escapeHtml, isEmail, mailConfigured, sendMail } from "@/lib/mail";
 import { drawIdFromWishListToken } from "@/lib/wishlist-token";
+import { ensureBuyerId } from "@/lib/buyer";
 
 /** Pages live under /[lang]/…, so refresh both languages. */
 function revalidate(path: string) {
@@ -486,14 +487,27 @@ export async function removeWish(revealToken: string, wishId: string) {
 }
 
 async function setBought(wishId: string, drawId: string, bought: boolean, notFor?: string) {
-  let q = db()
-    .from("wishes")
-    .update({ bought_at: bought ? new Date().toISOString() : null })
-    .eq("id", wishId)
-    .eq("draw_id", drawId);
-  // Nobody checks off their own wishes: that would spoil the surprise.
-  if (notFor) q = q.neq("participant_id", notFor);
-  const { error } = await q;
+  const buyer = await ensureBuyerId();
+  const run = async (trackBuyer: boolean) => {
+    let q = db()
+      .from("wishes")
+      .update(
+        trackBuyer
+          ? { bought_at: bought ? new Date().toISOString() : null, bought_by: bought ? buyer : null }
+          : { bought_at: bought ? new Date().toISOString() : null },
+      )
+      .eq("id", wishId)
+      .eq("draw_id", drawId);
+    // Nobody checks off their own wishes: that would spoil the surprise.
+    if (notFor) q = q.neq("participant_id", notFor);
+    if (bought) q = q.is("bought_at", null);
+    // Only whoever ticked it off may untick it.
+    else if (trackBuyer) q = q.or(`bought_by.is.null,bought_by.eq.${buyer}`);
+    return (await q).error;
+  };
+  let error = await run(true);
+  // bought_by migration not run yet: fall back to the old behaviour.
+  if (error) error = await run(false);
   if (error) console.error("setBought failed", error);
 }
 
