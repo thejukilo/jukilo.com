@@ -187,9 +187,9 @@ const en = {
     unlock: "free name",
     confirmUnlock: (name: string) =>
       `free ${name}? their name can be tapped again on the group link. their old personal link stops working.`,
-    wishListTitle: "wish lists for the rest of the family",
+    wishListTitle: "share the wish lists",
     wishListBody:
-      "a link with everyone's wish lists, but not who drew who. handy for grandma, or anyone who wants to buy for the whole bunch.",
+      "a link with everyone's wish lists, without who drew who.",
     shareWishList: "share the wish lists",
     wishListShareText: (title: string) => `${title}: everyone's wish lists 🎁`,
   },
@@ -230,7 +230,7 @@ const en = {
     wishListOf: (name: string) => `${name}'s wish list`,
     nothingYet: (name: string) => `nothing yet. ideas show up here as soon as ${name} adds some, so check back.`,
     shareWishLists: "share all wish lists",
-    shareWishListsBody: "for grandma and co: a link with everyone's wishes, without who drew who.",
+    shareWishListsBody: "a link with everyone's wish lists, without who drew who.",
   },
   wishLists: {
     title: "everyone's wish lists",
@@ -521,9 +521,9 @@ const nl: Dict = {
     unlock: "vrijgeven",
     confirmUnlock: (name) =>
       `${name} vrijgeven? dan kan die naam opnieuw gekozen worden via de groepslink. de oude persoonlijke link werkt niet meer.`,
-    wishListTitle: "verlanglijstjes voor de rest van de familie",
+    wishListTitle: "deel de verlanglijstjes",
     wishListBody:
-      "een link met alle verlanglijstjes, maar niet wie wie getrokken heeft. handig voor oma, of iedereen die voor de hele bende iets wil kopen.",
+      "een link met alle verlanglijstjes, zonder wie wie getrokken heeft.",
     shareWishList: "deel de verlanglijstjes",
     wishListShareText: (title) => `${title}: alle verlanglijstjes 🎁`,
   },
@@ -565,7 +565,7 @@ const nl: Dict = {
     nothingYet: (name) =>
       `nog niks. ideetjes verschijnen hier zodra ${name} er toevoegt, dus kom later nog eens kijken.`,
     shareWishLists: "deel alle verlanglijstjes",
-    shareWishListsBody: "voor oma en co: een link met ieders wensen, zonder wie wie getrokken heeft.",
+    shareWishListsBody: "een link met alle verlanglijstjes, zonder wie wie getrokken heeft.",
   },
   wishLists: {
     title: "alle verlanglijstjes",
