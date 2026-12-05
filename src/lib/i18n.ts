@@ -191,6 +191,10 @@ const en = {
     wishListBody:
       "a link with everyone's wish lists, without who drew who.",
     shareWishList: "share the wish lists",
+    boughtTitle: (n: number) => `already bought (${n})`,
+    boughtBody: "ticked off as bought on the wish lists. ticked by mistake? undo it here.",
+    undoBought: "undo",
+    confirmUndoBought: (text: string) => `mark "${text}" as not bought again?`,
     wishListShareText: (title: string) => `${title}: everyone's wish lists 🎁`,
   },
   group: {
@@ -282,9 +286,10 @@ const en = {
     close: "close",
     buy: "bought?",
     bought: "bought",
-    boughtByOther: "already bought",
-    boughtLabel: (text: string) => `${text} is bought`,
-    boughtHint: "bought something? tick it off, so nobody buys it twice. only you can untick it, and the person who wished for it won't see it.",
+    boughtLabel: (text: string) => `mark ${text} as bought`,
+    confirmBought: (text: string) =>
+      `mark "${text}" as bought? everyone will see it's taken. you can't undo this.`,
+    boughtHint: "bought something? tick it off, so nobody buys it twice. the person who wished for it won't see it.",
     shopProduct: (shop: string) => `${shop} product`,
     bolTitle: "or tap one from bol.com",
     bolPicked: "from bol.com",
@@ -529,6 +534,10 @@ const nl: Dict = {
     wishListBody:
       "een link met alle verlanglijstjes, zonder wie wie getrokken heeft.",
     shareWishList: "deel de verlanglijstjes",
+    boughtTitle: (n) => `al gekocht (${n})`,
+    boughtBody: "afgevinkt als gekocht op de verlanglijstjes. per ongeluk afgevinkt? zet het hier terug.",
+    undoBought: "terugzetten",
+    confirmUndoBought: (text) => `"${text}" terug op niet gekocht zetten?`,
     wishListShareText: (title) => `${title}: alle verlanglijstjes 🎁`,
   },
   group: {
@@ -621,9 +630,10 @@ const nl: Dict = {
     close: "sluiten",
     buy: "gekocht?",
     bought: "gekocht",
-    boughtByOther: "al gekocht",
-    boughtLabel: (text) => `${text} is gekocht`,
-    boughtHint: "iets gekocht? vink het af, dan koopt niemand het dubbel. alleen jij kan het vinkje weer weghalen, en wie het wenste, ziet dat niet.",
+    boughtLabel: (text) => `${text} als gekocht aanduiden`,
+    confirmBought: (text) =>
+      `"${text}" als gekocht aanduiden? iedereen ziet dan dat het al gekocht is. je kan dit niet ongedaan maken.`,
+    boughtHint: "iets gekocht? vink het af, dan koopt niemand het dubbel. wie het wenste, ziet dat niet.",
     shopProduct: (shop) => `${shop}-product`,
     bolTitle: "of tik er eentje aan van bol.com",
     bolPicked: "van bol.com",

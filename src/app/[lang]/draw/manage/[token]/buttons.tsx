@@ -85,3 +85,21 @@ export function UnlockButton({ name, action }: { name: string; action: () => Pro
     </button>
   );
 }
+
+export function UndoBoughtButton({ text, action }: { text: string; action: () => Promise<void> }) {
+  const [pending, start] = useTransition();
+  const m = useT().manage;
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      className="min-h-11 shrink-0 rounded-full border-2 border-ink px-4 text-xs font-bold lowercase"
+      onClick={() => {
+        if (!window.confirm(m.confirmUndoBought(text))) return;
+        start(() => action());
+      }}
+    >
+      {pending ? "…" : m.undoBought}
+    </button>
+  );
+}

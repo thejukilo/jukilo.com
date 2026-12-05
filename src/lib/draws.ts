@@ -2,7 +2,6 @@ import "server-only";
 import { db } from "./supabase";
 import { drawNames } from "./draw";
 import { bolPartnerLink } from "./partner";
-import { buyerId } from "./buyer";
 import { isTokenShape, newRecoveryCode, normalizeRecoveryCode } from "./tokens";
 
 export type Draw = {
@@ -25,31 +24,42 @@ export type Wish = {
   href?: string | null;
   /** Checked off as bought. Only set for people buying, never for the wisher. */
   bought?: boolean;
-  /** This phone ticked it off, so it may untick it. */
-  boughtByMe?: boolean;
 };
 
 /**
- * Marks which wishes are bought, and which of those this phone ticked off.
- * Kept apart from the wish query so the lists still work if the bought
- * migrations haven't been run yet.
+ * Marks which wishes are bought. Kept apart from the wish query so the lists
+ * still work if the bought_at migration hasn't been run yet.
  */
 export async function withBought(wishes: Wish[]): Promise<Wish[]> {
   if (!wishes.length) return wishes;
-  const ids = wishes.map((w) => w.id);
-  const query = (columns: string) =>
-    db().from("wishes").select(columns).in("id", ids).not("bought_at", "is", null).returns<{ id: string; bought_by?: string | null }[]>();
-  let { data, error } = await query("id, bought_by");
-  if (error) ({ data, error } = await query("id"));
+  const { data, error } = await db()
+    .from("wishes")
+    .select("id")
+    .in(
+      "id",
+      wishes.map((w) => w.id),
+    )
+    .not("bought_at", "is", null)
+    .returns<{ id: string }[]>();
   if (error) return wishes;
-  const me = await buyerId();
-  const bought = new Map((data ?? []).map((w) => [w.id, w.bought_by ?? null]));
-  return wishes.map((w) => {
-    if (!bought.has(w.id)) return { ...w, bought: false };
-    const by = bought.get(w.id);
-    // Ticked before we kept track of who did it: anyone may untick it.
-    return { ...w, bought: true, boughtByMe: !by || by === me };
-  });
+  const bought = new Set((data ?? []).map((w) => w.id));
+  return wishes.map((w) => ({ ...w, bought: bought.has(w.id) }));
+}
+
+export type BoughtWish = { id: string; text: string; name: string };
+
+/** Bought wishes of a draw, for the organiser to undo a mistake. */
+export async function boughtWishes(drawId: string, people: { id: string; name: string }[]): Promise<BoughtWish[]> {
+  const { data, error } = await db()
+    .from("wishes")
+    .select("id, text, participant_id")
+    .eq("draw_id", drawId)
+    .not("bought_at", "is", null)
+    .order("bought_at")
+    .returns<{ id: string; text: string; participant_id: string }[]>();
+  if (error) return [];
+  const names = new Map(people.map((p) => [p.id, p.name]));
+  return (data ?? []).map((w) => ({ id: w.id, text: w.text, name: names.get(w.participant_id) ?? "" }));
 }
 
 const WISH_COLUMNS = "id, text, url, title, image_url, price";
