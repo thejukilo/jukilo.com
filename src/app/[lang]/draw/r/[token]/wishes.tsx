@@ -18,9 +18,11 @@ function host(url: string) {
 export function WishCard({
   wish,
   onRemove,
+  onEdit,
 }: {
   wish: Wish;
   onRemove?: () => Promise<void>;
+  onEdit?: () => void;
 }) {
   const w = useT().wishes;
   const [big, setBig] = useState(false);
@@ -88,15 +90,29 @@ export function WishCard({
       ) : (
         <div className="flex min-w-0 flex-1 items-center">{text}</div>
       )}
-      {onRemove && (
-        <form action={onRemove}>
-          <button
-            aria-label={w.remove(wish.text)}
-            className="grid h-11 w-11 place-items-center rounded-full text-xl font-bold hover:bg-tomato hover:text-paper"
-          >
-            ×
-          </button>
-        </form>
+      {(onEdit || onRemove) && (
+        <span className="flex shrink-0 flex-col items-center">
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label={w.edit(wish.text)}
+              className="grid h-11 w-11 place-items-center rounded-full text-lg font-bold hover:bg-zap"
+            >
+              ✎
+            </button>
+          )}
+          {onRemove && (
+            <form action={onRemove}>
+              <button
+                aria-label={w.remove(wish.text)}
+                className="grid h-11 w-11 place-items-center rounded-full text-xl font-bold hover:bg-tomato hover:text-paper"
+              >
+                ×
+              </button>
+            </form>
+          )}
+        </span>
       )}
       {big &&
         wish.image_url &&
@@ -197,38 +213,53 @@ function BolSuggestions({ hits, onPick }: { hits: BolHit[]; onPick: (hit: BolHit
   );
 }
 
-export function MyWishes({
-  wishes,
-  add,
-  remove,
+type SaveWish = (prev: WishState, form: FormData) => Promise<WishState>;
+
+/** A photo we stored ourselves (not a shop picture that came with a link). */
+const isOwnPhoto = (url: string | null) => !!url && url.includes("/object/public/wish-photos/");
+
+/** The wish form: empty to add a wish, or filled in to change one. */
+function WishForm({
+  wish,
+  save,
   search,
+  onDone,
 }: {
-  wishes: Wish[];
-  add: (prev: WishState, form: FormData) => Promise<WishState>;
-  remove: (id: string) => Promise<void>;
-  /** bol.com product search; null when it's not switched on. */
+  /** The wish being changed; none when adding. */
+  wish?: Wish;
+  save: SaveWish;
   search: ((term: string) => Promise<BolHit[]>) | null;
+  /** Editing only: close the form (after saving or on cancel). */
+  onDone?: () => void;
 }) {
   const t = useT().wishes;
-  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  // blob is null for the photo the wish already has.
+  const [photo, setPhoto] = useState<{ blob: Blob | null; url: string } | null>(
+    wish?.image_url && isOwnPhoto(wish.image_url) ? { blob: null, url: wish.image_url } : null,
+  );
   const [photoError, setPhotoError] = useState(false);
   const [hits, setHits] = useState<BolHit[]>([]);
   const [picked, setPicked] = useState<BolHit | null>(null);
-  const [linkTyped, setLinkTyped] = useState(false);
+  const [linkTyped, setLinkTyped] = useState(!!wish?.url);
   const typing = useRef<{ timer?: ReturnType<typeof setTimeout>; last: number }>({ last: 0 });
   const [state, action, pending] = useActionState(
     async (prev: WishState, form: FormData) => {
-      if (photo) form.set("photo", photo.blob, "photo.jpg");
+      if (photo?.blob) form.set("photo", photo.blob, "photo.jpg");
+      if (photo && !photo.blob) form.set("keepPhoto", "1");
       if (picked) {
         form.set("url", picked.url);
         form.set("ean", picked.ean);
       }
-      const result = await add(prev, form);
+      const result = await save(prev, form);
       if (result.ok) {
-        setPhoto(null);
-        setPicked(null);
-        setHits([]);
-        setLinkTyped(false);
+        if (onDone) {
+          onDone();
+        } else {
+          setPhoto(null);
+          setPicked(null);
+          setHits([]);
+          setLinkTyped(false);
+        }
       }
       return result;
     },
@@ -251,8 +282,8 @@ export function MyWishes({
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (state.ok) formRef.current?.reset();
-  }, [state.ok]);
+    if (state.ok && !wish) formRef.current?.reset();
+  }, [state.ok, wish]);
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -264,16 +295,15 @@ export function MyWishes({
   };
 
   return (
-    <section className="mt-12 rounded-[2.5rem] bg-paper px-4 py-8 text-left sm:px-6">
-      <h2 className="display text-4xl">{t.title}</h2>
-      <p className="mt-2 text-sm leading-relaxed">{t.body}</p>
-      <form ref={formRef} action={action} className="mt-5 flex flex-col gap-4">
+    <>
+      <form ref={formRef} action={action} className="flex flex-col gap-4">
         <label className="block">
           <span className="text-sm font-bold">{t.what}</span>
           <input
             name="wish"
             required
             maxLength={200}
+            defaultValue={wish?.text}
             placeholder={t.placeholder}
             autoComplete="off"
             onChange={(e) => onWishInput(e.target.value)}
@@ -332,6 +362,7 @@ export function MyWishes({
             autoCorrect="off"
             spellCheck={false}
             maxLength={2000}
+            defaultValue={wish?.url ?? undefined}
             onChange={(e) => setLinkTyped(e.target.value.trim() !== "")}
             placeholder={t.linkPlaceholder}
             className="draw-field mt-1.5"
@@ -339,7 +370,7 @@ export function MyWishes({
         </label>
         <div className="flex items-center gap-3">
           {photo && (
-            // A local preview of the picked photo.
+            // A preview of the photo: just picked, or the one the wish already has.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={photo.url}
@@ -379,9 +410,25 @@ export function MyWishes({
             {t.photoBad}
           </p>
         )}
-        <button disabled={pending} className="pill w-full py-3.5 text-base">
-          {pending ? t.fetching : t.add}
-        </button>
+        {wish ? (
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={onDone}
+              disabled={pending}
+              className="pill-ghost flex-1 justify-center py-3.5 text-base"
+            >
+              {t.cancel}
+            </button>
+            <button disabled={pending} className="pill flex-1 py-3.5 text-base">
+              {pending ? t.fetching : t.save}
+            </button>
+          </div>
+        ) : (
+          <button disabled={pending} className="pill w-full py-3.5 text-base">
+            {pending ? t.fetching : t.add}
+          </button>
+        )}
       </form>
       {state.error && (
         <p
@@ -391,11 +438,56 @@ export function MyWishes({
           {state.error}
         </p>
       )}
+    </>
+  );
+}
+
+export function MyWishes({
+  wishes,
+  add,
+  update,
+  remove,
+  search,
+}: {
+  wishes: Wish[];
+  add: SaveWish;
+  update: (id: string, prev: WishState, form: FormData) => Promise<WishState>;
+  remove: (id: string) => Promise<void>;
+  /** bol.com product search; null when it's not switched on. */
+  search: ((term: string) => Promise<BolHit[]>) | null;
+}) {
+  const t = useT().wishes;
+  const [editing, setEditing] = useState<string | null>(null);
+
+  return (
+    <section className="mt-12 rounded-[2.5rem] bg-paper px-4 py-8 text-left sm:px-6">
+      <h2 className="display text-4xl">{t.title}</h2>
+      <p className="mt-2 text-sm leading-relaxed">{t.body}</p>
+      <div className="mt-5">
+        <WishForm save={add} search={search} />
+      </div>
       {wishes.length > 0 && (
         <ul className="mt-6 space-y-3">
-          {wishes.map((w) => (
-            <WishCard key={w.id} wish={w} onRemove={remove.bind(null, w.id)} />
-          ))}
+          {wishes.map((w) =>
+            editing === w.id ? (
+              <li key={w.id} className="rounded-3xl border-2 border-ink bg-white p-4">
+                <p className="display mb-3 text-2xl">{t.editTitle}</p>
+                <WishForm
+                  wish={w}
+                  save={update.bind(null, w.id)}
+                  search={search}
+                  onDone={() => setEditing(null)}
+                />
+              </li>
+            ) : (
+              <WishCard
+                key={w.id}
+                wish={w}
+                onEdit={() => setEditing(w.id)}
+                onRemove={remove.bind(null, w.id)}
+              />
+            ),
+          )}
         </ul>
       )}
     </section>
