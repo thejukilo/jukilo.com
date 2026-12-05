@@ -242,6 +242,10 @@ const en = {
     nothingYet: "nothing on the list yet.",
     budget: "budget",
   },
+  confirm: {
+    yes: "yes",
+    no: "never mind",
+  },
   ownLink: {
     title: "save your own link",
     body: "this link is only for you. open it any time to see who you drew and their wish list, and to add your own wishes.",
@@ -287,8 +291,9 @@ const en = {
     buy: "bought?",
     bought: "bought",
     boughtLabel: (text: string) => `mark ${text} as bought`,
-    confirmBought: (text: string) =>
-      `mark "${text}" as bought? everyone will see it's taken. you can't undo this.`,
+    confirmBought: (text: string) => `is "${text}" bought?`,
+    confirmBoughtBody: "everyone will see it's taken. you can't undo this.",
+    confirmBoughtYes: "yes, it's bought",
     boughtHint: "bought something? tick it off, so nobody buys it twice. the person who wished for it won't see it.",
     shopProduct: (shop: string) => `${shop} product`,
     bolTitle: "or tap one from bol.com",
@@ -586,6 +591,10 @@ const nl: Dict = {
     nothingYet: "nog niks op het lijstje.",
     budget: "budget",
   },
+  confirm: {
+    yes: "ja",
+    no: "laat maar",
+  },
   ownLink: {
     title: "bewaar je eigen link",
     body: "deze link is alleen voor jou. open hem wanneer je wil om te zien wie jij getrokken hebt en wat er op z'n verlanglijstje staat, en om je eigen wensen toe te voegen.",
@@ -631,8 +640,9 @@ const nl: Dict = {
     buy: "gekocht?",
     bought: "gekocht",
     boughtLabel: (text) => `${text} als gekocht aanduiden`,
-    confirmBought: (text) =>
-      `"${text}" als gekocht aanduiden? iedereen ziet dan dat het al gekocht is. je kan dit niet ongedaan maken.`,
+    confirmBought: (text) => `is "${text}" gekocht?`,
+    confirmBoughtBody: "iedereen ziet dan dat het al gekocht is. je kan dit niet ongedaan maken.",
+    confirmBoughtYes: "ja, gekocht",
     boughtHint: "iets gekocht? vink het af, dan koopt niemand het dubbel. wie het wenste, ziet dat niet.",
     shopProduct: (shop) => `${shop}-product`,
     bolTitle: "of tik er eentje aan van bol.com",

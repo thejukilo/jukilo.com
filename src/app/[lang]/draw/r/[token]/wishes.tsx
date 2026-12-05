@@ -6,6 +6,7 @@ import type { Wish } from "@/lib/draws";
 import type { WishState } from "../../actions";
 import type { BolHit } from "@/lib/bol";
 import { useT } from "../../../lang";
+import { useConfirm } from "../../confirm";
 
 function host(url: string) {
   try {
@@ -30,6 +31,7 @@ export function WishCard({
   const w = useT().wishes;
   const [big, setBig] = useState(false);
   const [mine, setBought] = useState(false);
+  const [ask, confirmDialog] = useConfirm();
   const bought = !!wish.bought || mine;
   useEffect(() => {
     if (!big) return;
@@ -114,8 +116,8 @@ export function WishCard({
           <button
             type="button"
             aria-label={w.boughtLabel(wish.text)}
-            onClick={() => {
-              if (!window.confirm(w.confirmBought(wish.text))) return;
+            onClick={async () => {
+              if (!(await ask(w.confirmBought(wish.text), w.confirmBoughtYes, w.confirmBoughtBody))) return;
               setBought(true);
               void onBought();
             }}
@@ -183,6 +185,7 @@ export function WishCard({
           </div>,
           document.body,
         )}
+      {confirmDialog}
     </li>
   );
 }
