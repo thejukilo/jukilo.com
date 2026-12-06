@@ -483,34 +483,151 @@ function WishForm({
   );
 }
 
+/** A wish while changing the order: small, with big up and down buttons. */
+function OrderRow({
+  wish,
+  onUp,
+  onDown,
+}: {
+  wish: Wish;
+  onUp: (() => void) | null;
+  onDown: (() => void) | null;
+}) {
+  const t = useT().wishes;
+  const arrow =
+    "grid h-12 w-12 shrink-0 place-items-center rounded-2xl border-2 border-ink bg-zap text-2xl font-bold transition-transform active:scale-90 disabled:border-ink/20 disabled:bg-transparent disabled:text-ink/20";
+  return (
+    <li className="flex items-center gap-2 rounded-3xl border-2 border-ink bg-white p-2 pl-3 text-left">
+      {wish.image_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={wish.image_url}
+          alt=""
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          className="h-12 w-12 shrink-0 rounded-xl border-2 border-ink bg-white object-cover"
+        />
+      ) : null}
+      <span className="line-clamp-2 min-w-0 flex-1 font-bold leading-snug">{wish.text}</span>
+      <button type="button" disabled={!onUp} onClick={onUp ?? undefined} aria-label={t.moveUp(wish.text)} className={arrow}>
+        ↑
+      </button>
+      <button type="button" disabled={!onDown} onClick={onDown ?? undefined} aria-label={t.moveDown(wish.text)} className={arrow}>
+        ↓
+      </button>
+    </li>
+  );
+}
+
 export function MyWishes({
   wishes,
   add,
   update,
   remove,
+  reorder,
   search,
 }: {
   wishes: Wish[];
   add: SaveWish;
   update: (id: string, prev: WishState, form: FormData) => Promise<WishState>;
   remove: (id: string) => Promise<void>;
+  /** Saves the order of the wishes (ids, top first). */
+  reorder: (ids: string[]) => Promise<boolean>;
   /** bol.com product search; null when it's not switched on. */
   search: ((term: string) => Promise<BolHit[]>) | null;
 }) {
   const t = useT().wishes;
   const [editing, setEditing] = useState<string | null>(null);
+  const [ordering, setOrdering] = useState(false);
+  // The order chosen on this page, so the list doesn't jump while it's being saved.
+  const [order, setOrder] = useState<string[] | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const saving = useRef<{ timer?: ReturnType<typeof setTimeout>; queue: Promise<void> }>({ queue: Promise.resolve() });
+  useEffect(() => () => clearTimeout(saving.current.timer), []);
+
+  const byId = new Map(wishes.map((w) => [w.id, w]));
+  const shown = order
+    ? [
+        ...order.flatMap((id) => byId.get(id) ?? []),
+        ...wishes.filter((w) => !order.includes(w.id)),
+      ]
+    : wishes;
+  // position is undefined until the wish_position migration has run: no ordering then.
+  const canOrder = shown.length > 1 && shown[0].position !== undefined;
+
+  // Saves one at a time, a moment after the last tap, so the newest order always wins.
+  const save = (ids: string[], now = false) => {
+    clearTimeout(saving.current.timer);
+    const run = () => {
+      saving.current.queue = saving.current.queue.then(async () => {
+        const ok = await reorder(ids).catch(() => false);
+        setSaveFailed(!ok);
+      });
+    };
+    if (now) run();
+    else saving.current.timer = setTimeout(run, 500);
+  };
+  const move = (from: number, to: number) => {
+    const ids = shown.map((w) => w.id);
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    setOrder(ids);
+    save(ids);
+  };
+  const done = async () => {
+    if (saving.current.timer) save(shown.map((w) => w.id), true);
+    saving.current.timer = undefined;
+    setOrdering(false);
+    await saving.current.queue;
+  };
 
   return (
     <section className="mt-12 rounded-[2.5rem] bg-paper px-4 py-8 text-left sm:px-6">
       <h2 className="display text-4xl">{t.title}</h2>
       <p className="mt-2 text-sm leading-relaxed">{t.body}</p>
-      <div className="mt-5">
-        <WishForm save={add} search={search} />
-      </div>
-      {wishes.length > 0 && (
-        <ul className="mt-6 space-y-3">
-          {wishes.map((w) =>
-            editing === w.id ? (
+      {!ordering && (
+        <div className="mt-5">
+          <WishForm save={add} search={search} />
+        </div>
+      )}
+      {canOrder && !editing && (
+        <div className="mt-6 flex items-center justify-between gap-3">
+          {ordering ? (
+            <>
+              <p className="text-sm font-bold leading-snug">{t.orderHint}</p>
+              <button type="button" onClick={() => void done()} className="pill shrink-0 px-6 py-3 text-base">
+                {t.orderDone}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setSaveFailed(false);
+                setOrdering(true);
+              }}
+              className="pill-ghost min-h-12 w-full justify-center py-3 text-base"
+            >
+              {t.order}
+            </button>
+          )}
+        </div>
+      )}
+      {saveFailed && (
+        <p role="alert" className="mt-3 rounded-2xl bg-tomato p-3 text-sm font-bold text-paper">
+          {t.orderFailed}
+        </p>
+      )}
+      {shown.length > 0 && (
+        <ul className={`${canOrder ? "mt-3" : "mt-6"} space-y-3`}>
+          {shown.map((w, i) =>
+            ordering ? (
+              <OrderRow
+                key={w.id}
+                wish={w}
+                onUp={i > 0 ? () => move(i, i - 1) : null}
+                onDown={i < shown.length - 1 ? () => move(i, i + 1) : null}
+              />
+            ) : editing === w.id ? (
               <li key={w.id} className="rounded-3xl border-2 border-ink bg-white p-4">
                 <p className="display mb-3 text-2xl">{t.editTitle}</p>
                 <WishForm

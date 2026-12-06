@@ -24,6 +24,8 @@ export type Wish = {
   href?: string | null;
   /** Checked off as bought. Only set for people buying, never for the wisher. */
   bought?: boolean;
+  /** The wisher's own order. Undefined until the wish_position migration has run. */
+  position?: number | null;
 };
 
 /**
@@ -213,12 +215,22 @@ export async function runDraw(drawId: string) {
 }
 
 export async function wishesOf(participantId: string): Promise<Wish[]> {
-  const { data, error } = await db()
+  let { data, error } = await db()
     .from("wishes")
-    .select(WISH_COLUMNS)
+    .select(`${WISH_COLUMNS}, position`)
     .eq("participant_id", participantId)
+    .order("position", { ascending: true, nullsFirst: false })
     .order("created_at")
     .returns<Wish[]>();
+  if (error) {
+    // The wish_position migration may not have run yet: oldest first then.
+    ({ data, error } = await db()
+      .from("wishes")
+      .select(WISH_COLUMNS)
+      .eq("participant_id", participantId)
+      .order("created_at")
+      .returns<Wish[]>());
+  }
   // A wish list problem (e.g. the wishes migration not run yet) must never
   // break the reveal page: show no wishes instead.
   if (error) {

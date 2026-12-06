@@ -485,6 +485,26 @@ export async function removeWish(revealToken: string, wishId: string) {
   revalidate(`/draw/r/${revealToken}`);
 }
 
+/** Saves the order a participant put their own wishes in. Returns false if it couldn't be saved. */
+export async function orderWishes(revealToken: string, wishIds: string[]): Promise<boolean> {
+  if (!Array.isArray(wishIds) || wishIds.length > 12) return false;
+  if (!wishIds.every((id) => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id))) return false;
+  const me = await participantForReveal(revealToken);
+  if (!me) return false;
+  const results = await Promise.all(
+    wishIds.map((id, position) =>
+      db().from("wishes").update({ position }).eq("id", id).eq("participant_id", me.id),
+    ),
+  );
+  const failed = results.find((r) => r.error);
+  if (failed) {
+    console.error("orderWishes failed (wish_position migration run?)", failed.error);
+    return false;
+  }
+  revalidate(`/draw/r/${revealToken}`);
+  return true;
+}
+
 /** Ticks a wish off as bought. Once bought it stays bought: only the organiser can undo it. */
 async function setBought(wishId: string, drawId: string, notFor?: string) {
   let q = db()

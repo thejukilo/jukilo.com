@@ -4,6 +4,7 @@ import { getWishLists } from "@/lib/wishlists";
 import { metaDict, pageDict } from "@/lib/lang-server";
 import { markBoughtOnList } from "../../actions";
 import { WishCard } from "../../r/[token]/wishes";
+import { BackToMyList } from "./back";
 
 // Always rendered per request: wishes change all the time.
 export const instant = false;
@@ -24,7 +25,8 @@ export default async function WishListsPage(props: PageProps<"/[lang]/draw/l/[to
   const { draw, people } = data;
 
   return (
-    <div className="mx-auto max-w-md px-4 pb-20 pt-12">
+    <div className="mx-auto max-w-md px-4 pb-20 pt-6">
+      <BackToMyList listToken={token} className="pill-ghost mb-6 inline-flex min-h-12 px-5 text-base" />
       <div className="text-center">
         <p className="chip bg-zap">{draw.title}</p>
         <h1 className="display mt-6 text-6xl">{t.wishLists.heading}</h1>
@@ -52,6 +54,9 @@ export default async function WishListsPage(props: PageProps<"/[lang]/draw/l/[to
           </li>
         ))}
       </ul>
+      <div className="mt-10 text-center">
+        <BackToMyList listToken={token} className="pill inline-flex min-h-12 px-6 text-base" />
+      </div>
     </div>
   );
 }
