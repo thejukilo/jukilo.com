@@ -194,52 +194,29 @@ export function Captions() {
   const message =
     status === "unsupported" ? t.unsupported : status === "denied" ? t.denied : status === "failed" ? t.failed : null;
 
-  return (
-    <div className="fixed inset-0 flex flex-col bg-white text-black" style={{ colorScheme: "light" }}>
-      <div className="flex items-center justify-between gap-2 border-b-2 border-black px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <h1 className="flex items-center gap-2 text-lg font-bold">
-          {listening && <span aria-hidden className="size-3 animate-pulse rounded-full bg-red-600" />}
-          {listening ? t.listening : t.title}
-        </h1>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => changeSize(-1)}
-            disabled={size === 0}
-            aria-label={t.smaller}
-            className="h-12 w-14 rounded-xl border-2 border-black text-lg font-bold disabled:opacity-30"
-          >
-            A−
-          </button>
-          <button
-            type="button"
-            onClick={() => changeSize(1)}
-            disabled={size === SIZES.length - 1}
-            aria-label={t.bigger}
-            className="h-12 w-14 rounded-xl border-2 border-black text-2xl font-bold disabled:opacity-30"
-          >
-            A+
-          </button>
-        </div>
-      </div>
+  const small = "flex h-11 min-w-11 items-center justify-center rounded-full border-2 px-3 text-base font-bold disabled:opacity-30";
+  const light = `${small} border-black bg-white text-black`;
 
+  return (
+    <div className="fixed inset-0 bg-white text-black" style={{ colorScheme: "light" }}>
+      <h1 className="sr-only">{t.title}</h1>
       <div
         ref={scrollRef}
         aria-live="polite"
-        className="flex-1 overflow-y-auto px-5 py-4 font-semibold"
-        style={{ fontSize: SIZES[size], lineHeight: 1.2, overflowWrap: "break-word" }}
+        className="absolute inset-0 overflow-y-auto px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(4.5rem+env(safe-area-inset-bottom))] font-semibold"
+        style={{ fontSize: SIZES[size], lineHeight: 1.15, overflowWrap: "break-word" }}
       >
         {message ? (
           <p className="text-[0.6em] text-red-700">{message}</p>
         ) : empty ? (
           <>
-            <p className="text-[0.6em] text-neutral-500">{t.hint}</p>
+            <p className="text-[0.6em] text-neutral-500">{listening ? t.listening : t.hint}</p>
             <p className="mt-6 text-base font-normal text-neutral-500">{t.privacy}</p>
           </>
         ) : (
           <>
             {lines.map((line, i) => (
-              <p key={i} className="mb-[0.4em]">
+              <p key={i} className="mb-[0.3em]">
                 {line}
               </p>
             ))}
@@ -248,25 +225,7 @@ export function Captions() {
         )}
       </div>
 
-      <div className="flex gap-3 border-t-2 border-black px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {listening ? (
-          <button
-            type="button"
-            onClick={stop}
-            className="h-20 flex-1 rounded-2xl bg-red-600 text-3xl font-black text-white active:bg-red-700"
-          >
-            ■ {t.stop}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={start}
-            disabled={status === "unsupported"}
-            className="h-20 flex-1 rounded-2xl bg-black text-3xl font-black text-white active:bg-neutral-800 disabled:opacity-30"
-          >
-            🎤 {t.start}
-          </button>
-        )}
+      <div className="absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-2">
         {!empty && (
           <button
             type="button"
@@ -275,9 +234,30 @@ export function Captions() {
               setInterim("");
               interimRef.current = "";
             }}
-            className="h-20 rounded-2xl border-2 border-black px-4 text-xl font-bold"
+            className={light}
           >
             {t.clear}
+          </button>
+        )}
+        <button type="button" onClick={() => changeSize(-1)} disabled={size === 0} aria-label={t.smaller} className={light}>
+          A−
+        </button>
+        <button type="button" onClick={() => changeSize(1)} disabled={size === SIZES.length - 1} aria-label={t.bigger} className={light}>
+          A+
+        </button>
+        {listening ? (
+          <button type="button" onClick={stop} className={`${small} gap-1.5 border-red-600 bg-red-600 text-white`}>
+            <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-white" />
+            {t.stop}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={start}
+            disabled={status === "unsupported"}
+            className={`${small} border-black bg-black text-white`}
+          >
+            🎤 {t.start}
           </button>
         )}
       </div>
