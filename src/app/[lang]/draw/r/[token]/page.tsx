@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getReveal } from "@/lib/draws";
 import { metaDict, pageDict } from "@/lib/lang-server";
-import { addWish, mailMyLink, markBought, markViewed, removeWish, searchBol, updateWish } from "../../actions";
+import { addWish, mailMyLink, markBought, markViewed, orderWishes, removeWish, searchBol, updateWish } from "../../actions";
+import { RememberMyList } from "../../l/[token]/back";
 import { bolConfigured } from "@/lib/bol";
 import { mailConfigured } from "@/lib/mail";
 import { MyWishes } from "./wishes";
@@ -26,6 +27,7 @@ export default async function RevealPage(props: PageProps<"/[lang]/draw/r/[token
   if (!data) notFound();
   const { draw, name, receiver, myWishes, receiverWishes } = data;
   const origin = await publicOrigin();
+  const listToken = wishListToken(draw.id);
 
   return (
     <div className="bg-zap">
@@ -63,10 +65,12 @@ export default async function RevealPage(props: PageProps<"/[lang]/draw/r/[token
           add={addWish.bind(null, token)}
           update={updateWish.bind(null, token)}
           remove={removeWish.bind(null, token)}
+          reorder={orderWishes.bind(null, token)}
           search={bolConfigured() ? searchBol.bind(null, token) : null}
         />
+        <RememberMyList listToken={listToken} revealToken={token} />
         <a
-          href={`/draw/l/${wishListToken(draw.id)}`}
+          href={`/draw/l/${listToken}`}
           className="mt-12 inline-block font-bold underline decoration-hotpink decoration-2 underline-offset-4"
         >
           {t.reveal.seeWishLists}

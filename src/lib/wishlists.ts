@@ -29,15 +29,24 @@ export async function getWishLists(token: string) {
 
   const byPerson = new Map<string, Wish[]>();
   if (list.length) {
-    const { data: wishes, error: wErr } = await db()
+    const ids = list.map((p) => p.id);
+    const columns = "id, text, url, title, image_url, price, participant_id";
+    // Each person's own order first; oldest first if the wish_position migration hasn't run.
+    let { data: wishes, error: wErr } = await db()
       .from("wishes")
-      .select("id, text, url, title, image_url, price, participant_id")
-      .in(
-        "participant_id",
-        list.map((p) => p.id),
-      )
+      .select(`${columns}, position`)
+      .in("participant_id", ids)
+      .order("position", { ascending: true, nullsFirst: false })
       .order("created_at")
       .returns<(Wish & { participant_id: string })[]>();
+    if (wErr) {
+      ({ data: wishes, error: wErr } = await db()
+        .from("wishes")
+        .select(columns)
+        .in("participant_id", ids)
+        .order("created_at")
+        .returns<(Wish & { participant_id: string })[]>());
+    }
     if (wErr) console.error("getWishLists: wishes failed", wErr);
     for (const { participant_id, ...w } of wishes ?? []) {
       const mine = byPerson.get(participant_id) ?? [];
